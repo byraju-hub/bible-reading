@@ -11,6 +11,7 @@
   import PlanDetail from './views/PlanDetail.svelte';
   import Progress from './views/Progress.svelte';
   import Me from './views/Me.svelte';
+  import Notes from './views/Notes.svelte';
   import Admin from './views/Admin.svelte';
 
   onMount(boot);
@@ -22,7 +23,7 @@
     { page: 'plans', label: '통독표', icon: 'list' },
     { page: 'progress', label: '내 진도', icon: 'chart' },
   ];
-  const activeTab = $derived(page === 'read' ? 'bible' : page === 'plan' ? 'plans' : page);
+  const activeTab = $derived(page === 'read' ? 'bible' : page === 'plan' ? 'plans' : page === 'notes' ? 'progress' : page);
 
   $effect(() => {
     if (app.ready && app.user && (page === 'login' || page === 'join')) go('#/', true);
@@ -43,7 +44,7 @@
     <a class="brand" href="#/">{app.site.site_name}</a>
     <nav class="topnav" aria-label="주 메뉴">
       {#each TABS as t}
-        <a href="#/{t.page}" aria-current={activeTab === t.page ? 'page' : undefined}>{t.label}</a>
+        <a href="#/{t.page}" aria-current={activeTab === t.page ? 'page' : undefined}><Icon name={t.icon} size={18} />{t.label}</a>
       {/each}
     </nav>
     {#if app.user.role === 'admin'}
@@ -55,7 +56,7 @@
   <main class="page" class:wide={page === 'read' || page === 'admin' || page === 'progress'}>
     {#if page === 'read'}
       {#key `${route.parts[1]}/${route.parts[2]}/${route.query.e ?? 0}/${route.query.d ?? 0}`}
-        <Read book={Number(route.parts[1])} chapter={Number(route.parts[2])} enrollment={Number(route.query.e ?? 0)} day={Number(route.query.d ?? 0)} />
+        <Read book={Number(route.parts[1])} chapter={Number(route.parts[2])} enrollment={Number(route.query.e ?? 0)} day={Number(route.query.d ?? 0)} focus={Number(route.query.v ?? 0)} />
       {/key}
     {:else if page === 'bible'}
       <Bible />
@@ -69,6 +70,8 @@
       <Progress />
     {:else if page === 'me'}
       <Me />
+    {:else if page === 'notes'}
+      <Notes />
     {:else if page === 'admin' && app.user.role === 'admin'}
       <Admin />
     {:else}

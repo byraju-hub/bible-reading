@@ -1,8 +1,8 @@
 <script>
   import { onMount, tick } from 'svelte';
   import { get } from '../lib/api.js';
-  import { app, bookName, unitOf } from '../lib/state.svelte.js';
-  import { dayDate, shortDate } from '../lib/dates.js';
+  import { bookName, unitOf } from '../lib/state.svelte.js';
+  import { nthReadingDate, shortDate, weekdayText } from '../lib/dates.js';
 
   let { id, enrollment } = $props();
   let data = $state(null);
@@ -42,6 +42,9 @@
   <p><a href="#/plans">‹ 통독표</a></p>
   <h1>{e?.group_name ?? data.plan.name}</h1>
   <p class="muted small">{data.plan.description}</p>
+  {#if e && e.weekdays !== 127}
+    <p class="small">읽는 요일: {weekdayText(e.weekdays)} · 마치는 날 {shortDate(nthReadingDate(e.first_date, e.weekdays, e.days))}요일</p>
+  {/if}
   {#if e}
     <div class="bar"><i style="width:{e.percent}%"></i></div>
     <p class="muted small">{e.done.toLocaleString()} / {e.total.toLocaleString()} 읽음 · {e.percent}%{e.behind ? ` · ${e.behind}일 밀림` : ''}</p>
@@ -66,7 +69,7 @@
       <li id="day-{d}" class:today={e && d === e.today_day} class:late={e && d < e.today_day && !complete && items.length}>
         <div class="day">
           <b>{d}</b>
-          {#if e && e.status !== 'paused'}<span>{shortDate(dayDate(app.today, e, d))}</span>{/if}
+          {#if e && e.status !== 'paused'}<span>{shortDate(nthReadingDate(e.first_date, e.weekdays, d))}</span>{/if}
         </div>
         <div class="refs">
           {#each items as it}

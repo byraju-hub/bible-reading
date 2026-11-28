@@ -1,37 +1,60 @@
 <?php
 
 route('GET', '/today', function () {
+    $date = (string)($_GET['date'] ?? '') ?: today();
+    if (!valid_date($date) || abs(days_between(today(), $date)) > 1500) throw new ApiError('날짜를 확인하세요.', 422);
+    $isToday = $date === today();
     $list = [];
     foreach (user_enrollments(uid()) as $e) {
         if ($e['status'] === 'done') continue;
         $plan = plan_row($e['plan_id']);
-        $reads = enrollment_reads($e['id']);
-        $s = enrollment_summary($e, $plan, $reads);
-        // 일정이 끝난 뒤에는 못 끝낸 첫 날을 보여 준다
-        $show = $s['today_day'] > $s['days'] ? ($s['first_open'] ?: $s['days']) : $s['today_day'];
+        $marks = user_marks(uid());
+        $items = enrollment_items($e, $plan);
+        $s = enrollment_summary($e, $plan, $marks);
+        $day = day_on($e, $date);
+        $rest = $day >= 1 && $day <= $s['days'] && !is_reading_date($date, (int)$e['weekdays']);
+        // show_day 0 = 이 날짜에는 읽을 분량이 없음(시작 전·쉬는 날·끝난 뒤)
+        $show = $rest ? 0 : ($day <= $s['days'] ? $day : 0);
+        // 일정이 끝난 뒤의 '오늘'에는 못 끝낸 첫 날을 보여 준다
+        if ($isToday && $day > $s['days']) $show = $s['first_open'];
         $s['show_day'] = $show;
-        $s['items'] = $show >= 1 ? day_items($plan, $reads, $show) : [];
+        $s['date_state'] = $day < 1 ? 'before' : ($rest ? 'rest' : ($show ? 'read' : 'after'));
+        // 쉬는 날·시작 전에 미리 읽을 다음 일차
+        $s['next_day'] = $day < $s['days'] ? $day + 1 : 0;
+        $s['items'] = $show ? day_items($items, $marks, $show) : [];
         $list[] = $s;
     }
-    return ['today' => today(), 'enrollments' => $list, 'stats' => user_stats(uid()), 'notice' => setting('notice', '')];
+    return ['today' => today(), 'date' => $date, 'enrollments' => $list, 'stats' => user_stats(uid()), 'notice' => setting('notice', '')];
 });
 
 route('GET', '/day', function () {
     $e = my_enrollment(int_get('e'));
     $plan = plan_row($e['plan_id']);
-    $reads = enrollment_reads($e['id']);
+    $marks = user_marks(uid());
     $d = int_get('d');
-    if ($d < 1 || $d > (int)$plan['days']) throw new ApiError('없는 일차입니다.', 404);
-    return ['enrollment' => enrollment_summary($e, $plan, $reads), 'day' => $d, 'items' => day_items($plan, $reads, $d)];
+    if ($d < 1 || $d > enrollment_days($e, $plan)) throw new ApiError('없는 일차입니다.', 404);
+    return ['enrollment' => enrollment_summary($e, $plan, $marks), 'day' => $d,
+        'items' => day_items(enrollment_items($e, $plan), $marks, $d)];
 });
 
-/** 자유 읽기에서 이 장을 읽은 적이 있는지 */
+/** 통독 밖에서 볼 때: 이 장을 한 번이라도 다 읽었는지 */
+function chapter_read($book, $ch)
+{
+    $byRound = user_marks(uid())["$book-$ch"] ?? [];
+    return $byRound && rounds_read($byRound, $book, $ch) > 0;
+}
+
 route('GET', '/read/state', function () {
-    $r = row('SELECT read_at FROM br_reads WHERE user_id=? AND enrollment_id=0 AND day_no=0 AND book=? AND chapter=?',
-        [uid(), int_get('book'), int_get('ch')]);
-    return ['done' => (bool)$r, 'count' => (int)val('SELECT COUNT(*) FROM br_reads WHERE user_id=? AND book=? AND chapter=?', [uid(), int_get('book'), int_get('ch')])];
+    $book = int_get('book');
+    $ch = int_get('ch');
+    highlight_place($book, $ch);
+    return ['done' => chapter_read($book, $ch)];
 });
 
+/**
+ * 읽음 표시·해제. enrollment_id·day_no 가 있으면 그 통독 항목(회차·절 범위)에,
+ * 없으면 장 전체(해제하면 모든 회차)에 적용한다.
+ */
 route('POST', '/read', function () {
     $eid = int_input('enrollment_id');
     $day = int_input('day_no');
@@ -45,46 +68,38 @@ route('POST', '/read', function () {
     if ($eid) {
         $e = my_enrollment($eid);
         $plan = plan_row($e['plan_id']);
-        $found = false;
-        foreach (plan_items($plan)[$day] ?? [] as $it) if ($it[0] === $book && $it[1] === $ch) { $found = true; break; }
-        if (!$found) throw new ApiError('통독표에 없는 읽기입니다.', 422);
-    } else {
-        $day = 0;
+        $item = null;
+        foreach (enrollment_items($e, $plan)[$day] ?? [] as $it) if ($it[0] === $book && $it[1] === $ch) { $item = $it; break; }
+        if (!$item) throw new ApiError('통독표에 없는 읽기입니다.', 422);
+        if (!$on) remove_mark(uid(), $book, $ch, $item[5], $item[2], $item[3]);
+        elseif (!item_done(user_marks(uid()), $item)) add_mark(uid(), $book, $ch, $item[5], $item[2], $item[3], $ver, now());
+    } elseif (!$on) {
+        q('DELETE FROM br_marks WHERE user_id=? AND book=? AND chapter=?', [uid(), $book, $ch]);
+    } elseif (!chapter_read($book, $ch)) {
+        add_mark(uid(), $book, $ch, 1, 0, 0, $ver, now());
     }
-    if ($on) {
-        q('INSERT IGNORE INTO br_reads (user_id, enrollment_id, day_no, book, chapter, version, read_at) VALUES (?,?,?,?,?,?,?)',
-            [uid(), $eid, $day, $book, $ch, $ver, now()]);
-    } else {
-        q('DELETE FROM br_reads WHERE user_id=? AND enrollment_id=? AND day_no=? AND book=? AND chapter=?', [uid(), $eid, $day, $book, $ch]);
+    sync_statuses(uid());
+    $out = ['done' => chapter_read($book, $ch)];
+    if ($eid) {
+        $marks = user_marks(uid());
+        $e = my_enrollment($eid);
+        $out['enrollment'] = enrollment_summary($e, $plan, $marks);
+        $out['items'] = day_items(enrollment_items($e, $plan), $marks, $day);
     }
-    if (!$e) return ['done' => $on];
-    $reads = enrollment_reads($eid);
-    $s = enrollment_summary($e, $plan, $reads);
-    // 모두 읽으면 완료, 취소하면 다시 진행
-    if ($s['total'] && $s['done'] >= $s['total'] && $e['status'] !== 'done') {
-        q("UPDATE br_enrollments SET status='done', finished_at=? WHERE id=?", [now(), $eid]);
-        $s['status'] = 'done';
-    } elseif ($s['done'] < $s['total'] && $e['status'] === 'done') {
-        q("UPDATE br_enrollments SET status='active', finished_at=NULL WHERE id=?", [$eid]);
-        $s['status'] = 'active';
-    }
-    return ['done' => $on, 'enrollment' => $s, 'items' => day_items($plan, $reads, $day)];
+    return $out;
 });
 
 route('GET', '/progress', function () {
-    $chapters = [];
-    foreach (q('SELECT book, chapter, COUNT(*) AS n FROM br_reads WHERE user_id=? GROUP BY book, chapter', [uid()]) as $r) {
-        $chapters[] = [(int)$r['book'], (int)$r['chapter'], (int)$r['n']];
-    }
+    $chapters = read_chapters(uid());
     $calendar = [];
     $since = date('Y-m-01', strtotime('-23 months', strtotime(date('Y-m-01'))));
-    foreach (q('SELECT DATE(read_at) AS d, COUNT(*) AS n FROM br_reads WHERE user_id=? AND read_at >= ? GROUP BY DATE(read_at)', [uid(), $since]) as $r) {
+    foreach (q('SELECT DATE(read_at) AS d, COUNT(*) AS n FROM br_marks WHERE user_id=? AND read_at >= ? GROUP BY DATE(read_at)', [uid(), $since]) as $r) {
         $calendar[$r['d']] = (int)$r['n'];
     }
     // 완독 횟수 = 모든 장을 읽은 횟수의 최솟값
     $completions = count($chapters) === 1189 ? min(array_column($chapters, 2)) : 0;
     $list = [];
-    foreach (user_enrollments(uid()) as $e) $list[] = enrollment_summary($e, plan_row($e['plan_id']), enrollment_reads($e['id']));
+    foreach (user_enrollments(uid()) as $e) $list[] = enrollment_summary($e, plan_row($e['plan_id']), user_marks(uid()));
     return ['chapters' => $chapters, 'calendar' => $calendar ?: new stdClass(),
         'stats' => user_stats(uid()) + ['completions' => $completions], 'enrollments' => $list];
 });

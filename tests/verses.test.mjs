@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { alignVerses, inRange } from '../src/lib/verses.js';
+import { alignVerses, inRange, versesText } from '../src/lib/verses.js';
 
 const v = (a, z = a) => ({ a, z, n: a === z ? `${a}` : `${a}-${z}`, t: 't' });
 
@@ -24,6 +24,11 @@ test('한쪽에 없는 절은 빈칸', () => {
 test('절 범위', () => {
   assert.deepEqual(inRange([v(1), v(2, 3), v(4)], 3, 4).map((x) => x.a), [2, 4]);
   assert.equal(inRange([v(1), v(2)], 0, 0).length, 2);
+});
+
+test('절 번호 표기', () => {
+  assert.equal(versesText([4]), '4절');
+  assert.equal(versesText([5, 1, 3, 2]), '1-3, 5절');
 });
 
 const dir = new URL('../server/data/bible/', import.meta.url);

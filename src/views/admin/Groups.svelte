@@ -3,12 +3,15 @@
   import { get, post } from '../../lib/api.js';
   import { app, toast } from '../../lib/state.svelte.js';
   import { go } from '../../lib/router.svelte.js';
-  import { ago, shortDate } from '../../lib/dates.js';
+  import { ago, shortDate, weekdayText } from '../../lib/dates.js';
+  import WeekdayPicker from '../../components/WeekdayPicker.svelte';
 
   let { id } = $props();
   let data = $state(null);
   let error = $state('');
-  let form = $state({ name: '', plan_id: 0, start_date: app.today, description: '' });
+  const blank = () => ({ name: '', plan_id: 0, start_date: app.today, description: '', weekdays: 127, pace: 'fit' });
+  let form = $state(blank());
+  const formPlan = $derived(data?.plans?.find((p) => p.id === form.plan_id));
   let view = $state('all');
   let sort = $state('name');
 
@@ -38,7 +41,7 @@
     try {
       await post('/admin/group', form);
       toast('공동 통독을 만들었습니다.');
-      form = { name: '', plan_id: 0, start_date: app.today, description: '' };
+      form = blank();
       await load();
     } catch (err) { toast(err.message); }
   }
@@ -81,7 +84,7 @@
   <p><a href="#/admin/groups">‹ 공동 통독</a></p>
   <h2>{data.group.name}</h2>
   <p class="muted small">
-    {data.group.plan_name} · {shortDate(data.group.start_date)}요일 시작 ·
+    {data.group.plan_name} · {weekdayText(data.group.weekdays)} · {shortDate(data.group.start_date)}요일 시작 ·
     {data.today_day < 1 ? '시작 전' : `오늘 ${Math.min(data.today_day, data.days)}일차`}
   </p>
   <div class="kpis">
@@ -141,6 +144,7 @@
         </select>
       </label>
       <label class="inp">시작일<input type="date" bind:value={form.start_date} required /></label>
+      <WeekdayPicker bind:weekdays={form.weekdays} bind:pace={form.pace} start={form.start_date || app.today} planDays={formPlan?.days ?? 365} />
       <label class="inp">안내 (선택)<input bind:value={form.description} maxlength="255" /></label>
       <button class="btn block" disabled={!form.plan_id}>만들기</button>
     </form>

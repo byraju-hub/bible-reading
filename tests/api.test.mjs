@@ -1,5 +1,6 @@
 // API 전체 흐름 시험. 먼저 `npm run stage && bash tests/env.sh start <폴더>` (새 DB)
 import assert from 'node:assert/strict';
+import { addDays, nthReadingDate, countReadingDays, isReadingDate, weekday } from '../src/lib/dates.js';
 
 const BASE = process.env.BR_URL || 'http://127.0.0.1:8090/';
 
@@ -38,7 +39,6 @@ async function step(name, fn) {
   passed++;
   console.log(`ok  ${name}`);
 }
-const addDays = (s, n) => new Date(Date.parse(`${s}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 
 const admin = new Client();
 const member = new Client();
@@ -185,7 +185,7 @@ await step('공동 통독: 만들기·참여·현황, 일정 변경 불가', asy
   assert.equal((await member.post('/enroll', { group_id: g })).id, e);
   const d = await admin.get('/admin/group', { id: g });
   assert.equal(d.members.length, 1);
-  assert.equal(d.members[0].done, 1);
+  assert.equal(d.members[0].done, 3); // 마태 1장 + 앞서 읽은 요한복음 3장, 요한삼서(다른 읽기의 표시도 반영)
   assert.equal(d.members[0].idle_days, 0);
   assert.equal(d.today_day, 2);
   await admin.post('/admin/group', { id: g, action: 'delete' });
@@ -235,6 +235,204 @@ await step('비밀번호 초기화·정지는 기존 로그인을 끊는다, 자
   const meId = (await admin.get('/auth/me')).user.id;
   for (const action of ['block', 'delete', 'reset', 'role']) await admin.post('/admin/user', { id: meId, action, role: 'member' }, 422);
   await admin.post('/admin/user', { id: memberId, action: 'delete' });
+});
+
+const reader = new Client();
+const key = ([b, c]) => `${b}-${c}`;
+
+await step('읽는 요일: 기간 그대로면 분량을 다시 나누고, 날짜와 일차가 맞는다', async () => {
+  await admin.post('/admin/settings', { site_name: '우리 통독', join_mode: 'open', notice: '' });
+  await reader.post('/auth/join', { username: 'reader1', name: '독자', password: 'password-1' });
+  const p = Object.fromEntries((await reader.get('/plans')).plans.map((x) => [x.slug, x]));
+  await reader.post('/enroll', { plan_id: p['canon-1y'].id, weekdays: 0 }, 422);
+  await reader.post('/enroll', { plan_id: p['canon-1y'].id, weekdays: 126, pace: 'xx' }, 422);
+  const start = addDays(today, -20);
+  const id = (await reader.post('/enroll', { plan_id: p['canon-1y'].id, start_date: start, weekdays: 126, pace: 'fit' })).id;
+  const { schedule, enrollment: e } = await reader.get('/plans/show', { e: id });
+  assert.equal(e.days, countReadingDays(start, 365, 126));
+  assert.ok(e.days >= 312 && e.days <= 314, `${e.days}`);
+  assert.equal(schedule.length, e.days);
+  assert.equal(schedule.flat().length, 1189);
+  assert.equal(new Set(schedule.flat().map(key)).size, 1189);
+  assert.ok(schedule.every((d) => d.length > 0));
+  assert.equal(e.today_day, countReadingDays(start, 21, 126));
+  assert.ok(nthReadingDate(e.first_date, 126, e.days) <= addDays(start, 364));
+  // 서버의 날짜→일차와 화면의 일차→날짜가 같다
+  for (const n of [1, 2, 6, 7, 8, 15, e.today_day]) {
+    const t = await reader.get('/today', { date: nthReadingDate(e.first_date, 126, n) });
+    assert.equal(t.enrollments[0].show_day, n, `n=${n}`);
+    assert.equal(t.enrollments[0].date_state, 'read');
+  }
+  let sunday = start;
+  while (weekday(sunday) !== 0) sunday = addDays(sunday, 1);
+  const rest = (await reader.get('/today', { date: sunday })).enrollments[0];
+  assert.ok(['rest', 'before'].includes(rest.date_state));
+  assert.equal(rest.items.length, 0);
+  assert.equal((await reader.get('/today', { date: addDays(start, -3) })).enrollments[0].date_state, 'before');
+  assert.equal((await reader.get('/today', { date: addDays(start, 500) })).enrollments[0].date_state, 'after');
+  await reader.get('/today', { date: '2026-13-01' }, 422);
+  await reader.post('/enroll/update', { id, action: 'remove' });
+});
+
+await step('맥체인도 6일 일정에 모두 담기고 같은 날 같은 장은 한 번', async () => {
+  const p = (await reader.get('/plans')).plans;
+  for (const slug of ['mccheyne', 'horner', 'nt-260', 'chronological']) {
+    const plan = p.find((x) => x.slug === slug);
+    const base = (await reader.get('/plans/show', { id: plan.id })).schedule.flat();
+    const id = (await reader.post('/enroll', { plan_id: plan.id, weekdays: 62 })).id;
+    const { schedule } = await reader.get('/plans/show', { e: id });
+    assert.ok(schedule.length < plan.days, slug);
+    for (const d of schedule) assert.equal(new Set(d.map(key)).size, d.length, slug);
+    assert.deepEqual(new Set(schedule.flat().map(key)), new Set(base.map(key)), slug);
+    await reader.post('/enroll/update', { id, action: 'remove' });
+  }
+});
+
+await step('요일을 중간에 바꿔도 읽은 장이 남는다 (두 방식)', async () => {
+  const p = (await reader.get('/plans')).plans.find((x) => x.slug === 'canon-1y');
+  const start = addDays(today, -10);
+  const id = (await reader.post('/enroll', { plan_id: p.id, start_date: start })).id;
+  const before = (await reader.get('/plans/show', { e: id })).schedule;
+  const read = [];
+  for (const d of [1, 2, 3]) {
+    for (const [b, c] of before[d - 1]) {
+      await reader.post('/read', { enrollment_id: id, day_no: d, book: b, chapter: c, on: true });
+      read.push(`${b}-${c}`);
+    }
+  }
+  const done = (schedule) => schedule.flat().filter((x) => x[4]).map(key).sort();
+  await reader.post('/enroll/update', { id, action: 'weekdays', weekdays: 126, pace: 'fit' });
+  let r = await reader.get('/plans/show', { e: id });
+  assert.deepEqual(done(r.schedule), [...read].sort());
+  assert.equal(r.enrollment.weekdays, 126);
+  const position = r.enrollment.today_day;
+  await reader.post('/enroll/update', { id, action: 'weekdays', weekdays: 62, pace: 'keep' });
+  r = await reader.get('/plans/show', { e: id });
+  assert.deepEqual(done(r.schedule), [...read].sort());
+  assert.equal(r.schedule.length, 365);
+  // 하루 분량 그대로: 바꾸기 직전의 일차가 이어진다
+  assert.equal(r.enrollment.today_day, isReadingDate(today, 62) ? position : position - 1);
+  await reader.post('/enroll/update', { id, action: 'weekdays', weekdays: 127, pace: 'fit' });
+  assert.deepEqual(done((await reader.get('/plans/show', { e: id })).schedule), [...read].sort());
+  // 일정 다시 짜기: 못 끝낸 첫 날이 오늘(쉬는 날이면 다음 읽는 날)
+  for (const mask of [126, 1 << ((weekday(today) + 1) % 7), 1 << weekday(today)]) {
+    await reader.post('/enroll/update', { id, action: 'weekdays', weekdays: mask, pace: 'keep' });
+    await reader.post('/enroll/update', { id, action: 'reschedule' });
+    const e = (await reader.get('/today')).enrollments[0];
+    assert.equal(e.today_day, isReadingDate(today, mask) ? e.first_open : e.first_open - 1, `mask=${mask}`);
+    assert.equal(e.behind, 0, `mask=${mask}`);
+    await reader.post('/enroll/update', { id, action: 'pause' });
+    await reader.post('/enroll/update', { id, action: 'resume' });
+    assert.equal((await reader.get('/today')).enrollments[0].today_day, e.today_day);
+  }
+  await reader.post('/enroll/update', { id, action: 'remove' });
+});
+
+await step('공동 통독의 요일은 참여자에게 이어지고 바꿀 수 없다', async () => {
+  const p = (await reader.get('/plans')).plans.find((x) => x.slug === 'nt-260');
+  const g = (await admin.post('/admin/group', { name: '주일 쉼', plan_id: p.id, start_date: today, weekdays: 126, pace: 'keep' })).id;
+  const id = (await reader.post('/enroll', { group_id: g })).id;
+  const e = (await reader.get('/plans/show', { e: id })).enrollment;
+  assert.deepEqual([e.weekdays, e.pace, e.days], [126, 'keep', 260]);
+  await reader.post('/enroll/update', { id, action: 'weekdays', weekdays: 127 }, 422);
+  assert.equal((await admin.get('/admin/group', { id: g })).days, 260);
+  await admin.post('/admin/group', { id: g, action: 'delete' });
+});
+
+await step('형광펜: 칠하기·바꾸기·지우기, 회원별', async () => {
+  let r = await reader.post('/highlight', { book: 19, chapter: 23, verses: [1, 4, 4], color: 2 });
+  assert.deepEqual(r.highlights, [[1, 2], [4, 2]]);
+  r = await reader.post('/highlight', { book: 19, chapter: 23, verses: [4], color: 5 });
+  assert.deepEqual(r.highlights, [[1, 2], [4, 5]]);
+  r = await reader.post('/highlight', { book: 19, chapter: 23, verses: [1], color: 0 });
+  assert.deepEqual(r.highlights, [[4, 5]]);
+  assert.deepEqual((await admin.get('/highlights', { book: 19, ch: 23 })).highlights, []);
+  await reader.post('/highlight', { book: 19, chapter: 23, verses: [1], color: 6 }, 422);
+  await reader.post('/highlight', { book: 19, chapter: 23, verses: [], color: 1 }, 422);
+  await reader.post('/highlight', { book: 19, chapter: 151, verses: [1], color: 1 }, 422);
+  await guest.get('/highlights', { book: 19, ch: 23 }, 401);
+});
+
+await step('읽음 표시는 회원마다 하나: 어디서 바꿔도 같다', async () => {
+  const c = new Client();
+  await c.post('/auth/join', { username: 'onebible', name: '한권', password: 'password-1' });
+  const p = Object.fromEntries((await c.get('/plans')).plans.map((x) => [x.slug, x]));
+  const a = (await c.post('/enroll', { plan_id: p['canon-1y'].id })).id;
+  const day = (await c.get('/day', { e: a, d: 1 })).items.slice(0, 3);
+  for (const i of day) await c.post('/read', { enrollment_id: a, day_no: 1, book: i.book, chapter: i.chapter, on: true });
+  const state = async (ch) => (await c.get('/read/state', { book: 1, ch })).done;
+  const todayDone = async () => (await c.get('/today')).enrollments.find((e) => e.id === a).items.slice(0, 3).map((i) => i.done);
+  // 1장을 통독 화면에서 해제해도 2장은 어디서나 읽음
+  await c.post('/read', { enrollment_id: a, day_no: 1, book: 1, chapter: 1, on: false });
+  assert.deepEqual([await state(1), await state(2), await state(3)], [false, true, true]);
+  assert.deepEqual(await todayDone(), [false, true, true]);
+  // 통독 밖에서 바꿔도 오늘 화면에 반영
+  await c.post('/read', { book: 1, chapter: 2, on: false });
+  await c.post('/read', { book: 1, chapter: 1, on: true });
+  assert.deepEqual(await todayDone(), [true, false, true]);
+  // 다른 통독표에도 같은 표시
+  const b = (await c.post('/enroll', { plan_id: p.mccheyne.id })).id;
+  assert.equal((await c.get('/day', { e: b, d: 1 })).items[0].done, true);
+  assert.equal((await c.get('/progress')).stats.chapters, 2);
+});
+
+await step('두 번 읽는 통독표와 절 범위 읽기', async () => {
+  const c = new Client();
+  await c.post('/auth/join', { username: 'twice1', name: '두번', password: 'password-1' });
+  const plan = (await c.get('/plans')).plans.find((x) => x.slug === 'mccheyne');
+  const e = (await c.post('/enroll', { plan_id: plan.id })).id;
+  const { schedule } = await c.get('/plans/show', { e });
+  const find = (b, ch) => schedule.flatMap((d, i) => d.filter((x) => x[0] === b && x[1] === ch).map((x) => ({ d: i + 1, vf: x[2] })));
+  // 마태복음 1장은 두 번: 첫 번째를 읽어도 두 번째는 남는다
+  const matt = find(40, 1);
+  assert.equal(matt.length, 2);
+  await c.post('/read', { enrollment_id: e, day_no: matt[0].d, book: 40, chapter: 1, on: true });
+  const day = async (d, b, ch) => (await c.get('/day', { e, d })).items.find((i) => i.book === b && i.chapter === ch);
+  assert.equal((await day(matt[1].d, 40, 1)).done, false);
+  assert.equal((await day(matt[1].d, 40, 1)).round, 2);
+  // 누가복음 1장은 반씩: 앞 절반만 읽으면 장은 아직, 둘 다 읽으면 읽음
+  const luke = find(42, 1).slice(0, 2);
+  assert.ok(luke[0].vf === 1 && luke[1].vf > 1, JSON.stringify(luke));
+  const toggle = (i, on) => c.post('/read', { enrollment_id: e, day_no: luke[i].d, book: 42, chapter: 1, on });
+  await toggle(0, true);
+  assert.equal((await c.get('/read/state', { book: 42, ch: 1 })).done, false);
+  assert.equal((await day(luke[1].d, 42, 1)).done, false);
+  await toggle(1, true);
+  assert.equal((await c.get('/read/state', { book: 42, ch: 1 })).done, true);
+  await toggle(0, false);
+  assert.equal((await day(luke[0].d, 42, 1)).done, false);
+  assert.equal((await day(luke[1].d, 42, 1)).done, true);
+  // 장 전체를 따로 읽으면 두 절반 모두 읽음, 절반만 해제하면 나머지는 남는다
+  await c.post('/read', { book: 42, chapter: 1, on: false });
+  await c.post('/read', { book: 42, chapter: 1, on: true });
+  await toggle(1, false);
+  assert.equal((await day(luke[0].d, 42, 1)).done, true);
+  assert.equal((await day(luke[1].d, 42, 1)).done, false);
+});
+
+await step('묵상 메모: 여러 절, 500자, 본인만', async () => {
+  const write = (body, extra = {}) => ({ book: 19, chapter: 23, verses: [3, 1, 2, 2], body, ...extra });
+  await reader.post('/note', write('   '), 422);
+  await reader.post('/note', write('가'.repeat(501)), 422);
+  await reader.post('/note', write('내용', { verses: [] }), 422);
+  await reader.post('/note', write('내용', { chapter: 151 }), 422);
+  let r = await reader.post('/note', write('가'.repeat(499) + '🙏'));
+  assert.equal(r.notes.length, 1);
+  assert.deepEqual(r.notes[0].verses, [1, 2, 3]);
+  assert.equal([...r.notes[0].body].length, 500);
+  const id = r.notes[0].id;
+  r = await reader.post('/note', { id, body: '첫 줄\r\n둘째 줄 <b>태그</b>' });
+  assert.equal(r.notes[0].body, '첫 줄\n둘째 줄 <b>태그</b>');
+  r = await reader.post('/note', write('두 번째', { verses: [6] }));
+  assert.equal(r.notes.length, 2);
+  const all = await reader.get('/notes/all');
+  assert.deepEqual([all.total, all.more, all.notes.length], [2, false, 2]);
+  assert.deepEqual((await admin.get('/notes', { book: 19, ch: 23 })).notes, []);
+  await admin.post('/note', { id, body: '남의 것' }, 404);
+  await admin.post('/note/delete', { id }, 404);
+  await guest.get('/notes/all', undefined, 401);
+  r = await reader.post('/note/delete', { id });
+  assert.equal(r.notes.length, 1);
 });
 
 await step('로그인 5번 실패하면 잠금, 로그아웃', async () => {

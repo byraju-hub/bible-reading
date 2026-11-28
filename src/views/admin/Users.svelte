@@ -80,7 +80,7 @@
               {u.role === 'admin' ? '관리자 해제' : '관리자 지정'}
             </button>
             <button class="linkbtn" onclick={() => act(u, 'reset', {}, `${u.name} 님의 비밀번호를 초기화할까요?`)}>비밀번호 초기화</button>
-            <button class="linkbtn danger" onclick={() => act(u, 'delete', {}, `${u.name} 님의 계정과 읽은 기록을 모두 지웁니다. 되돌릴 수 없습니다.`)}>삭제</button>
+            <button class="linkbtn danger" onclick={() => act(u, 'delete', {}, `${u.name} 님의 계정, 읽은 기록, 형광펜 표시, 묵상 메모를 모두 지웁니다. 되돌릴 수 없습니다.`)}>삭제</button>
           {/if}
         </p>
       {/if}

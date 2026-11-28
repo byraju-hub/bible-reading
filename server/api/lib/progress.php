@@ -1,64 +1,135 @@
 <?php
 // 통독 진행 계산: 일차, 완료 여부, 밀린 날, 연속일.
+// 일차(day_no)는 "읽는 날"의 순번이다. 첫 읽는 날은 시작일 + day_offset 이후의 첫 읽는 요일.
 
-/** 오늘이 몇 일차인지(시작 전이면 0 이하). 일시정지면 멈춘 날 기준. */
-function day_number(array $e)
+function enrollment_start(array $e) { return date_add_days($e['start_date'], (int)$e['day_offset']); }
+
+/** 마지막 일차. 'fit' 은 원래 기간(달력 일수) 안의 읽는 날 수, 'keep' 은 통독표 일수 그대로 */
+function enrollment_days(array $e, array $plan)
 {
-    $ref = $e['status'] === 'paused' && $e['paused_at'] ? $e['paused_at'] : today();
-    return days_between($e['start_date'], $ref) - (int)$e['day_offset'] + 1;
+    $days = (int)$plan['days'];
+    $mask = (int)$e['weekdays'];
+    if ($mask === BR_ALL_DAYS || $e['pace'] !== 'fit') return $days;
+    return max(1, count_reading_days($e['start_date'], date_add_days($e['start_date'], $days - 1), $mask));
 }
 
-/** [day => ["book-chapter" => true]] */
-function enrollment_reads($enrollmentId)
+/** [day => items] 이 통독의 실제 일정. 항목: [book, chapter, v_from, v_to, label, 회차] */
+function enrollment_items(array $e, array $plan)
 {
-    $out = [];
-    foreach (q('SELECT day_no, book, chapter FROM br_reads WHERE enrollment_id=?', [$enrollmentId]) as $r) {
-        $out[(int)$r['day_no']]["{$r['book']}-{$r['chapter']}"] = true;
+    static $cache = [];
+    $n = enrollment_days($e, $plan);
+    $key = "{$plan['id']}-$n";
+    if (!isset($cache[$key])) {
+        $cache[$key] = with_rounds($n === (int)$plan['days'] ? plan_items($plan) : redistribute($plan, $n));
     }
-    return $out;
+    return $cache[$key];
 }
+
+/** 항목마다 회차를 붙인다: 앞에서 겹치는 절을 읽은 항목이 있으면 그보다 하나 뒤 */
+function with_rounds(array $days)
+{
+    ksort($days);
+    $seen = [];
+    foreach ($days as &$list) {
+        foreach ($list as &$it) {
+            $it += [2 => 0, 3 => 0, 4 => ''];
+            [$a, $z] = verse_range($it[0], $it[1], $it[2], $it[3]);
+            $k = "{$it[0]}-{$it[1]}";
+            $round = 1;
+            foreach ($seen[$k] ?? [] as [$x, $y, $r]) if ($x <= $z && $y >= $a) $round = max($round, $r + 1);
+            $seen[$k][] = [$a, $z, $round];
+            $it[5] = $round;
+        }
+        unset($it);
+    }
+    unset($list);
+    return $days;
+}
+
+/** 그 날짜까지의 읽는 날 수 = 그 날짜의 일차(시작 전이면 0) */
+function day_on(array $e, $date)
+{
+    return count_reading_days(enrollment_start($e), $date, (int)$e['weekdays']);
+}
+
+/** 기준일: 일시정지면 멈춘 날 */
+function ref_date(array $e) { return $e['status'] === 'paused' && $e['paused_at'] ? $e['paused_at'] : today(); }
 
 /**
  * 통독 요약. $e 는 br_enrollments 행, $plan 은 br_plans 행.
- * behind: 오늘 이전에 못 끝낸 날 수, first_open: 못 끝낸 첫 일차(모두 끝났으면 0)
+ * today_day: 오늘까지 온 일차, behind: 지난 읽는 날 중 못 끝낸 날 수, first_open: 못 끝낸 첫 일차(모두 끝났으면 0)
  */
-function enrollment_summary(array $e, array $plan, array $reads)
+function enrollment_summary(array $e, array $plan, array $marks)
 {
-    $items = plan_items($plan);
-    $days = (int)$plan['days'];
-    $today = day_number($e);
+    $items = enrollment_items($e, $plan);
+    $days = enrollment_days($e, $plan);
+    $mask = (int)$e['weekdays'];
+    $ref = ref_date($e);
+    $today = day_on($e, $ref);
+    $rest = !is_reading_date($ref, $mask);
+    // 쉬는 날에는 마지막 읽는 날도 지난 날이다
+    $past = $rest ? $today + 1 : $today;
     $total = $done = $behind = $firstOpen = 0;
     for ($d = 1; $d <= $days; $d++) {
         $list = $items[$d] ?? [];
         $n = 0;
-        foreach ($list as $it) if (isset($reads[$d]["{$it[0]}-{$it[1]}"])) $n++;
+        foreach ($list as $it) if (item_done($marks, $it)) $n++;
         $total += count($list);
         $done += $n;
         if ($n < count($list)) {
             if (!$firstOpen) $firstOpen = $d;
-            if ($d < $today) $behind++;
+            if ($d < $past) $behind++;
         }
     }
     return [
         'id' => (int)$e['id'], 'plan_id' => (int)$plan['id'], 'plan_name' => $plan['name'],
         'group_id' => $e['group_id'] ? (int)$e['group_id'] : null, 'group_name' => $e['group_name'] ?? null,
-        'status' => $e['status'], 'start_date' => $e['start_date'], 'days' => $days,
-        'today_day' => $today, 'total' => $total, 'done' => $done,
+        'status' => $e['status'], 'start_date' => $e['start_date'], 'days' => $days, 'plan_days' => (int)$plan['days'],
+        'weekdays' => $mask, 'pace' => $e['pace'], 'first_date' => enrollment_start($e),
+        'today_day' => $today, 'rest_today' => $rest, 'total' => $total, 'done' => $done,
         // 소수 한 자리로 내림(1년 통독의 첫날도 0%로 보이지 않게)
         'percent' => $total ? floor($done * 1000 / $total) / 10 : 0,
         'behind' => $behind, 'first_open' => $firstOpen,
     ];
 }
 
-/** 하루 항목 + 완료 표시 */
-function day_items(array $plan, array $reads, $day)
+/** 하루 항목 + 읽음 표시. $items 는 enrollment_items() 결과 */
+function day_items(array $items, array $marks, $day)
 {
     $out = [];
-    foreach (plan_items($plan)[$day] ?? [] as $it) {
+    foreach ($items[$day] ?? [] as $it) {
         $out[] = ['book' => $it[0], 'chapter' => $it[1], 'v_from' => $it[2], 'v_to' => $it[3], 'label' => $it[4],
-            'done' => isset($reads[$day]["{$it[0]}-{$it[1]}"])];
+            'round' => $it[5], 'done' => item_done($marks, $it)];
     }
     return $out;
+}
+
+/** 읽음 표시가 바뀐 뒤: 다 읽은 통독은 완주로, 다시 비면 진행 중으로 */
+function sync_statuses($userId)
+{
+    $marks = user_marks($userId, true);
+    foreach (rows("SELECT * FROM br_enrollments WHERE user_id=? AND status IN ('active','done')", [$userId]) as $e) {
+        $s = enrollment_summary($e, plan_row($e['plan_id']), $marks);
+        $complete = $s['total'] && $s['done'] >= $s['total'];
+        if ($complete && $e['status'] === 'active') {
+            q("UPDATE br_enrollments SET status='done', finished_at=? WHERE id=?", [now(), $e['id']]);
+        } elseif (!$complete && $e['status'] === 'done') {
+            q("UPDATE br_enrollments SET status='active', finished_at=NULL WHERE id=?", [$e['id']]);
+        }
+    }
+}
+
+/** 요일·분량 방식을 바꾼다. 읽음 표시는 장에 남으므로 그대로 이어진다. */
+function change_weekdays(array $e, array $plan, $mask, $pace)
+{
+    $offset = (int)$e['day_offset'];
+    $oldDay = day_on($e, today());
+    // 하루 분량을 그대로 두는 방식은 지금 일차가 이어지도록 시작점을 맞춘다
+    if ($pace === 'keep' && $oldDay > 0) {
+        $k = is_reading_date(today(), $mask) ? $oldDay : $oldDay - 1;
+        $offset = days_between($e['start_date'], reading_day_back(today(), $mask, $k));
+    }
+    q('UPDATE br_enrollments SET weekdays=?, pace=?, day_offset=? WHERE id=?', [$mask, $pace, $offset, $e['id']]);
 }
 
 /** 읽은 날짜(내림차순) → 연속일. 오늘 아직 안 읽었으면 어제까지의 연속을 보여 준다. */
@@ -75,12 +146,23 @@ function streak_from_dates(array $datesDesc)
     return $n;
 }
 
+/** 한 번이라도 장 전체를 읽은 장: [[book, chapter, 회차 수], ...] */
+function read_chapters($userId)
+{
+    $out = [];
+    foreach (user_marks($userId) as $k => $byRound) {
+        [$b, $c] = array_map('intval', explode('-', $k));
+        $n = rounds_read($byRound, $b, $c);
+        if ($n) $out[] = [$b, $c, $n];
+    }
+    return $out;
+}
+
 function user_stats($userId)
 {
-    $dates = array_column(rows('SELECT DISTINCT DATE(read_at) AS d FROM br_reads WHERE user_id=? ORDER BY d DESC', [$userId]), 'd');
+    $dates = array_column(rows('SELECT DISTINCT DATE(read_at) AS d FROM br_marks WHERE user_id=? ORDER BY d DESC', [$userId]), 'd');
     return [
-        'chapters' => (int)val('SELECT COUNT(DISTINCT book, chapter) FROM br_reads WHERE user_id=?', [$userId]),
-        'reads' => (int)val('SELECT COUNT(*) FROM br_reads WHERE user_id=?', [$userId]),
+        'chapters' => count(read_chapters($userId)),
         'days' => count($dates),
         'streak' => streak_from_dates($dates),
     ];
