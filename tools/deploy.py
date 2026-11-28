@@ -120,8 +120,8 @@ def local_files() -> list[str]:
         rel = p.relative_to(BUILD).as_posix()
         if p.is_file() and rel != "api/config.php" and not rel.startswith("data/sessions/"):
             files.append(rel)
-    # 차단 설정을 가장 먼저, 새 파일을 불러오는 API 진입점과 첫 화면을 가장 나중에
-    return sorted(files, key=lambda r: (r == "index.html", r == "api/index.php", not r.endswith(".htaccess"), r.startswith("data/bible/"), r))
+    # 차단 설정을 가장 먼저, 그다음 본문, 새 파일을 불러오는 API 진입점과 첫 화면을 가장 나중에
+    return sorted(files, key=lambda r: (r == "index.html", r == "api/index.php", not r.endswith(".htaccess"), not r.startswith("data/bible/"), r))
 
 
 def upload(dry: bool) -> None:
