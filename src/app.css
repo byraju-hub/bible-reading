@@ -126,7 +126,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .auth .alt.small { font-size: 12px; margin-top: 6px; }
 
 /* 오늘 */
-.greet { margin: 4px 0 16px; }
+.greet { margin: 0 0 24px; line-height: 1.7; }
 /* 응원 문구는 화면 폭에 맞춰 글자를 줄여 한 줄로 */
 .greet .cheer { display: block; white-space: nowrap; font-size: min(24px, calc((100vw - 40px) / 22.5)); }
 .notice { display: flex; gap: 8px; padding: 10px 14px; border-radius: 10px; background: var(--gold-soft); color: var(--gold-ink); font-size: 13px; margin-bottom: 16px; }
@@ -245,15 +245,16 @@ button:disabled { opacity: 0.45; cursor: default; }
 .chapters a.read { background: var(--accent-soft); border-color: var(--accent2); color: var(--accent); font-weight: 700; }
 
 /* 날짜 고르기 */
-.dates { display: flex; align-items: center; gap: 2px; margin: 0 -10px 2px; }
+.todaydate { margin: 4px 0 16px; font-family: var(--serif); font-size: 18px; font-weight: 600; }
+.dates { display: flex; align-items: center; gap: 2px; margin: 0 -10px 32px; }
 .dates-list { flex: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
-.date { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 7px 0; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.date { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
 .date span { font-size: 11px; color: var(--muted); }
 .date b { font-size: 16px; }
 .date.now { border-color: var(--accent); }
 .date.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .date.on span { color: var(--on-accent); }
-.dates-more { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 12px; color: var(--muted); }
+.dates-more { display: flex; justify-content: space-between; align-items: center; min-height: 36px; margin-bottom: 16px; font-size: 13px; color: var(--muted); }
 .dates-more input { margin-left: 6px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); font-size: 16px; }
 
 /* 읽는 요일 */

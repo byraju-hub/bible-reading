@@ -2,7 +2,7 @@
   import { get, post } from '../lib/api.js';
   import { app, refText, toast } from '../lib/state.svelte.js';
   import { route, go } from '../lib/router.svelte.js';
-  import { longDate, shortDate, monthDay, nthReadingDate } from '../lib/dates.js';
+  import { longDate, shortDate, monthDay, fullDate, weekdayName, nthReadingDate } from '../lib/dates.js';
   import Icon from '../components/Icon.svelte';
   import DateStrip from '../components/DateStrip.svelte';
 
@@ -55,14 +55,14 @@
 {:else if !data}
   <p class="muted">불러오는 중…</p>
 {:else}
+  <p class="todaydate">{fullDate(data.today)} {weekdayName(data.today)}요일</p>
   {#if data.enrollments.length}<DateStrip date={data.date} today={data.today} />{/if}
-  <p class="muted small">{longDate(data.date)}</p>
   <h1 class="greet">
     {#if isToday}
       {app.user.name} 님,<br />
       {#if !active.length}함께 읽기를 시작해요{:else if left}<span class="cheer">오늘은 {left}장만 읽으면 됩니다. 할 수 있어요!</span>{:else if total}오늘 읽기를 마쳤어요{:else}오늘은 쉬어 가는 날이에요{/if}
     {:else}
-      {monthDay(data.date)} 분량<br />
+      {longDate(data.date)} 분량<br />
       {#if left}{left}장이 남아 있어요{:else if total}모두 읽었어요{:else}읽을 분량이 없어요{/if}
     {/if}
   </h1>
