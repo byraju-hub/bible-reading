@@ -62,7 +62,7 @@ route('POST', '/read', function () {
     $ch = int_input('chapter');
     $on = (bool)input('on', true);
     $ver = str_input('version', 8);
-    if (!in_array($ver, ['krv', 'easy', 'niv'], true)) $ver = 'krv';
+    if (!isset(br_version_list()[$ver])) $ver = base_version();
     if ($book < 1 || $book > 66 || $ch < 1 || $ch > chapter_count($book)) throw new ApiError('없는 장입니다.', 422);
     $e = $plan = null;
     if ($eid) {

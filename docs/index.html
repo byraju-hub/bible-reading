@@ -58,11 +58,11 @@
         <h2 id="demo-title">읽는 화면에서<br>바로 해 보세요</h2>
         <p>절을 누른 뒤 색을 고르면 형광펜이 칠해집니다. 다 읽었으면 아래의 읽음을 누르세요.</p>
         <ul class="points">
-          <li><b>대조해서 읽기</b>개역개정을 기본으로 쉬운성경이나 NIV를 절마다 나란히 놓습니다</li>
+          <li><b>대조해서 읽기</b>개역한글과 WEB 영어 성경이 들어 있고, 사용 권한이 있는 역본을 더해 절마다 나란히 놓습니다</li>
           <li><b>묵상 메모</b>여러 절을 함께 골라 500자까지 적고, 나중에 모아 봅니다</li>
           <li><b>읽음 표시는 하나</b>어느 화면에서 눌러도 오늘 분량과 내 진도에 같게 보입니다</li>
         </ul>
-        <p class="note">이 체험의 본문은 저작권이 만료된 개역한글과 KJV입니다. 프로그램에는 성경 본문이 들어 있지 않습니다.</p>
+        <p class="note">이 체험의 본문은 프로그램에 들어 있는 개역한글(1961)과 WEB입니다.</p>
       </div>
 
       <div class="reader">
@@ -70,7 +70,7 @@
           <h3>시편 23편</h3>
           <div class="seg" role="group" aria-label="대조 역본">
             <button type="button" data-compare="off" aria-pressed="true">대조 없음</button>
-            <button type="button" data-compare="on" aria-pressed="false">KJV 대조</button>
+            <button type="button" data-compare="on" aria-pressed="false">WEB 대조</button>
           </div>
         </div>
         <ol class="verses" id="verses"></ol>
@@ -165,10 +165,10 @@
         <p class="lead">PHP와 MariaDB가 있으면 됩니다. 내 컴퓨터에는 Node.js 22.12 이상과 Python 3.9 이상이 필요합니다.</p>
         <ol class="steps">
           <li>
-            <h3>본문을 준비합니다</h3>
-            <p>사용 권한이 있는 성경 본문 JSON을 준비해 변환합니다.</p>
+            <h3>받아서 본문을 변환합니다</h3>
+            <p>개역한글과 WEB이 들어 있습니다. 다른 역본은 권한이 있을 때 더합니다.</p>
             <pre><code>npm install
-python tools/split_bible.py 본문폴더</code></pre>
+python tools/split_bible.py</code></pre>
           </li>
           <li>
             <h3>빌드해서 올립니다</h3>
@@ -193,7 +193,7 @@ https://내주소/br/install/</code></pre>
       <h2 id="faq-title">FAQ</h2>
       <div class="qa">
         <details><summary>무료인가요?</summary><p>네. GNU AGPL-3.0으로 공개한 프로그램입니다. 웹 호스팅 비용은 따로 듭니다. 고친 프로그램을 배포하거나 서비스로 운영하면 고친 소스도 이용자에게 제공해야 합니다.</p></details>
-        <details><summary>성경 본문이 들어 있나요?</summary><p>들어 있지 않습니다. 개역개정(대한성서공회), 쉬운성경(아가페), NIV(Biblica)는 저작권이 있는 역본이라, 사용 권한을 확보한 본문을 직접 준비해야 합니다. 공개 범위도 각 저작권자의 조건을 따라야 합니다.</p></details>
+        <details><summary>성경 본문이 들어 있나요?</summary><p>개역한글(1961)과 WEB 영어 성경이 들어 있어 설치하면 바로 읽을 수 있습니다. 개역개정(대한성서공회), 쉬운성경(아가페), NIV(Biblica)는 저작권이 있는 역본이라 들어 있지 않으며, 사용 권한을 확보한 경우에 직접 더할 수 있습니다.</p></details>
         <details><summary>휴대폰에서도 쓸 수 있나요?</summary><p>브라우저에서 열고 홈 화면에 추가하면 앱처럼 씁니다. 한 번 읽은 장은 연결이 없어도 볼 수 있고, 읽음 표시는 연결되어 있을 때 저장됩니다.</p></details>
         <details><summary>아무나 가입할 수 있나요?</summary><p>설치 직후에는 가입하면 바로 쓸 수 있습니다. 관리자가 승인 후 사용하게 하거나, 가입을 받지 않게 바꿀 수 있습니다. 비밀번호를 잊으면 관리자가 임시 비밀번호를 만들어 줍니다.</p></details>
         <details><summary>내 메모와 형광펜은 누가 보나요?</summary><p>프로그램 화면에서는 본인만 봅니다. 관리자 화면에도 나오지 않습니다. 다만 서버의 DB를 직접 관리하는 사람은 저장된 자료에 접근할 수 있습니다.</p></details>

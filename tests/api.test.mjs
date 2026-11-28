@@ -77,9 +77,12 @@ await step('관리자 로그인, 회원 가입', async () => {
   await new Client().post('/auth/join', { username: 'eunhye', name: '다른', password: 'password-1' }, 409);
 });
 
-await step('본문 세 역본', async () => {
+await step('본문 다섯 역본, 개역개정이 기본', async () => {
+  const { bible } = await member.get('/auth/me');
+  assert.equal(bible.base, 'krv');
+  assert.deepEqual(bible.versions.map((v) => v.code), ['krv', 'easy', 'niv', 'kor61', 'web']);
   assert.equal((await member.get('/bible/books')).books.length, 66);
-  for (const ver of ['krv', 'easy', 'niv']) {
+  for (const ver of ['krv', 'easy', 'niv', 'kor61', 'web']) {
     const c = await member.get('/bible/chapter', { ver, book: 19, ch: 23 });
     assert.equal(c.vs.length, 6);
   }

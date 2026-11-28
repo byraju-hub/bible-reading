@@ -1,12 +1,13 @@
 <script>
   import { onMount, tick } from 'svelte';
   import { get, post } from '../lib/api.js';
-  import { app, prefs, savePrefs, bookName, unitOf, refText, toast } from '../lib/state.svelte.js';
+  import { app, prefs, savePrefs, versionOf, bookName, unitOf, refText, toast } from '../lib/state.svelte.js';
   import { go } from '../lib/router.svelte.js';
   import { alignVerses, inRange, versesText } from '../lib/verses.js';
   import { nthReadingDate, monthDay } from '../lib/dates.js';
   import Icon from '../components/Icon.svelte';
   import NoteEditor from '../components/NoteEditor.svelte';
+  import CompareSeg from '../components/CompareSeg.svelte';
 
   let { book, chapter, enrollment, day, focus = 0 } = $props();
 
@@ -59,7 +60,7 @@
   onMount(async () => {
     if (!valid) return;
     try {
-      base = await load('krv');
+      base = await load(app.bible.base);
     } catch (e) {
       error = e.message;
       return;
@@ -100,7 +101,7 @@
     try {
       const res = await post('/read', {
         enrollment_id: inPlan ? enrollment : 0, day_no: inPlan ? day : 0, book, chapter,
-        version: compare === 'none' ? 'krv' : compare, on: !done,
+        version: compare === 'none' ? app.bible.base : compare, on: !done,
       });
       freeDone = res.done;
       if (inPlan) {
@@ -115,7 +116,7 @@
     }
   }
 
-  const NAMES = { easy: '쉬운성경', niv: 'NIV' };
+  const english = $derived(versionOf(loadedVersion)?.lang === 'en');
   const COLORS = ['노랑', '연두', '하늘', '분홍', '보라'];
   const numbers = (v) => Array.from({ length: v.z - v.a + 1 }, (_, i) => v.a + i);
   const colorOf = (v) => numbers(v).map((n) => marks[n]).find(Boolean) ?? 0;
@@ -198,11 +199,7 @@
         <div class="bar"><i style="width:{(items.filter((i) => i.done).length / items.length) * 100}%"></i></div>
       </div>
     {/if}
-    <div class="seg" role="group" aria-label="대조 역본">
-      {#each [['none', '대조 없음'], ['easy', '쉬운성경'], ['niv', 'NIV']] as [v, label]}
-        <button class:on={compare === v} aria-pressed={compare === v} onclick={() => savePrefs({ compare: v })}>{label}</button>
-      {/each}
-    </div>
+    <CompareSeg />
   </div>
 
   {#if error}
@@ -225,7 +222,7 @@
     {/snippet}
     <div class="text" class:two={loadedVersion !== 'none'}>
       {#if loadedVersion !== 'none'}
-        <div class="colhead"><span>개역개정</span><span>{NAMES[loadedVersion]}</span></div>
+        <div class="colhead"><span>{versionOf(app.bible.base)?.name}</span><span>{versionOf(loadedVersion)?.name}</span></div>
       {/if}
       {#each rows as row (row.a)}
         <div class="vrow">
@@ -241,7 +238,7 @@
             {/each}
           </div>
           {#if loadedVersion !== 'none'}
-            <div class="cmp" class:en={loadedVersion === 'niv'} lang={loadedVersion === 'niv' ? 'en' : 'ko'}>
+            <div class="cmp" class:en={english} lang={english ? 'en' : 'ko'}>
               {#each row.other as v}
                 {#if v.h}<h3>{v.h}</h3>{/if}
                 {@render verse(v)}
