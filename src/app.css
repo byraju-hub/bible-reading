@@ -57,7 +57,10 @@ button:disabled { opacity: 0.45; cursor: default; }
 
 /* 틀 */
 .top { display: flex; align-items: center; gap: 6px; padding: calc(8px + env(safe-area-inset-top)) 14px 8px 20px; }
-.brand { font-family: var(--serif); font-weight: 700; font-size: 18px; color: var(--ink); text-decoration: none; margin-right: auto; }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; margin-right: auto; font-family: var(--serif); font-weight: 700; font-size: 18px; color: var(--ink); text-decoration: none; }
+.brand img { flex: none; border-radius: 7px; }
+.brand span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@media (max-width: 360px) { .brand { gap: 8px; font-size: 15px; } }
 .topnav { display: none; }
 .icbtn { width: 40px; height: 40px; border-radius: 50%; border: 0; background: none; display: grid; place-items: center; color: var(--ink2); text-decoration: none; flex: none; }
 .page { max-width: 640px; margin: 0 auto; padding: 8px 20px calc(96px + env(safe-area-inset-bottom)); }
