@@ -11,5 +11,5 @@ SQL -e "INSERT INTO br_settings VALUES ('schema_version','1');
 for _ in 1 2; do curl -sf "http://127.0.0.1:8090/api/index.php?r=/auth/me" >/dev/null; done
 OUT=$(SQL -N -e "SELECT weekdays, pace FROM br_enrollments; SELECT v FROM br_settings WHERE k='schema_version';
   SHOW TABLES LIKE 'br_highlights'; SHOW TABLES LIKE 'br_notes'; SELECT COUNT(*), MIN(read_at) < '2026-01-02' FROM br_marks;
-  SHOW TABLES LIKE 'br_reads%'" | tr -d '\r' | tr '\t\n' '  ')
-[ "$OUT" = "127 fit 2 br_highlights br_notes 2 1 br_reads_v1 " ] && echo "ok  업그레이드" || { echo "실패: [$OUT]"; exit 1; }
+  SHOW TABLES LIKE 'br_reads%'; SELECT COUNT(*) FROM br_cycles; SELECT SUM(cycle) FROM br_marks" | tr -d '\r' | tr '\t\n' '  ')
+[ "$OUT" = "127 fit 2 br_highlights br_notes 2 1 br_reads_v1 0 0 " ] && echo "ok  업그레이드" || { echo "실패: [$OUT]"; exit 1; }

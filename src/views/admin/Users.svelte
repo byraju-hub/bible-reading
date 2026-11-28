@@ -65,6 +65,9 @@
       {#if open === u.id}
         {#if detail}
           <p class="small">연속 {detail.stats.streak}일 · 읽은 날 {detail.stats.days}일{u.email ? ` · ${u.email}` : ''}</p>
+          {#each detail.cycles as c}
+            <p class="small">{c.nth ? `${c.nth}독` : `중간 기록 ${c.chapters}장`} — {c.from} ~ {c.to}</p>
+          {/each}
           {#each detail.enrollments as e}
             <p class="small">{e.group_name ?? e.plan_name} — {e.percent}%{e.behind ? ` (${e.behind}일 밀림)` : ''}</p>
           {/each}
@@ -80,7 +83,7 @@
               {u.role === 'admin' ? '관리자 해제' : '관리자 지정'}
             </button>
             <button class="linkbtn" onclick={() => act(u, 'reset', {}, `${u.name} 님의 비밀번호를 초기화할까요?`)}>비밀번호 초기화</button>
-            <button class="linkbtn danger" onclick={() => act(u, 'delete', {}, `${u.name} 님의 계정, 읽은 기록, 형광펜 표시, 묵상 메모를 모두 지웁니다. 되돌릴 수 없습니다.`)}>삭제</button>
+            <button class="linkbtn danger" onclick={() => act(u, 'delete', {}, `${u.name} 님의 계정, 읽은 기록, 통독 기록, 형광펜 표시, 묵상 메모를 모두 지웁니다. 되돌릴 수 없습니다.`)}>삭제</button>
           {/if}
         </p>
       {/if}

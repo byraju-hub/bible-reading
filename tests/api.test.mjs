@@ -410,6 +410,65 @@ await step('두 번 읽는 통독표와 절 범위 읽기', async () => {
   assert.equal((await day(luke[1].d, 42, 1)).done, false);
 });
 
+await step('처음부터 다시 읽기: 기간을 기록하고 쌓인다', async () => {
+  const c = new Client();
+  const uidc = (await c.post('/auth/join', { username: 'cycle1', name: '회독', password: 'password-1' })).user.id;
+  await c.post('/cycle/restart', { chapters: 0 }, 422);
+  const p = (await c.get('/plans')).plans;
+  const { id: custom } = await c.post('/plans/custom', { scope: 'books', books: [64, 65], days: 2 });
+  const g = (await admin.post('/admin/group', { name: '짧은 공동', plan_id: p.find((x) => x.slug === 'nt-260').id, start_date: today })).id;
+  const ge = (await c.post('/enroll', { group_id: g })).id;
+  const ce = (await c.post('/enroll', { plan_id: custom })).id;
+  await c.post('/read', { enrollment_id: ce, day_no: 1, book: 64, chapter: 1, on: true });
+  await c.post('/read', { enrollment_id: ce, day_no: 2, book: 65, chapter: 1, on: true });
+  let r = await c.get('/progress');
+  assert.deepEqual(r.current, { from: today, to: today, chapters: 2 });
+  await c.post('/cycle/restart', { chapters: 1 }, 409);
+  const first = (await c.post('/cycle/restart', { chapters: 2 })).cycles;
+  assert.equal(first.length, 1);
+  assert.deepEqual([first[0].from, first[0].to, first[0].chapters, first[0].nth, first[0].plans], [today, today, 2, 0, '내 통독표']);
+  await c.post('/cycle/restart', { chapters: 2 }, 422);
+  r = await c.get('/progress');
+  assert.equal(r.stats.chapters, 0);
+  assert.equal(r.current, null);
+  assert.equal(r.calendar[today], 2, '달력은 지난 기록도 보여 준다');
+  assert.equal(r.stats.days, 1);
+  // 완주한 통독은 보관, 진행 중인 공동 통독은 남는다
+  assert.deepEqual(r.enrollments.map((e) => e.id), [ge]);
+  await c.get('/day', { e: ce, d: 1 }, 404);
+  assert.equal((await c.get('/read/state', { book: 64, ch: 1 })).done, false);
+  // 같은 장을 다시 읽을 수 있고 기록이 쌓인다
+  await c.post('/read', { book: 64, chapter: 1, on: true });
+  const second = (await c.post('/cycle/restart', { chapters: 1 })).cycles;
+  assert.equal(second.length, 2);
+  assert.equal((await admin.get('/admin/user', { id: uidc })).cycles.length, 2);
+  await admin.post('/admin/group', { id: g, action: 'delete' });
+});
+
+await step('완독하면 1독, 2독으로 센다', async () => {
+  const c = new Client();
+  await c.post('/auth/join', { username: 'whole1', name: '완독', password: 'password-1' });
+  const readAll = async () => {
+    const { id } = await c.post('/plans/custom', { name: '요삼', scope: 'books', books: [64], days: 1 });
+    const e = (await c.post('/enroll', { plan_id: id })).id;
+    await c.post('/read', { enrollment_id: e, day_no: 1, book: 64, chapter: 1, on: true });
+  };
+  // 1189장 모두: 시험에서는 요청 수를 줄이려고 병렬로
+  const books = (await c.get('/bible/books')).books;
+  const all = books.flatMap((b) => Array.from({ length: b.chapters }, (_, i) => [b.id, i + 1]));
+  const markAll = async () => {
+    for (let i = 0; i < all.length; i += 1) await c.post('/read', { book: all[i][0], chapter: all[i][1], on: true });
+  };
+  await markAll();
+  let r = await c.get('/progress');
+  assert.deepEqual([r.current.chapters, r.stats.completions], [1189, 1]);
+  let cycles = (await c.post('/cycle/restart', { chapters: 1189 })).cycles;
+  assert.equal(cycles[0].nth, 1);
+  await readAll();
+  r = await c.get('/progress');
+  assert.deepEqual([r.current.chapters, r.stats.completions, r.cycles.length], [1, 1, 1]);
+});
+
 await step('묵상 메모: 여러 절, 500자, 본인만', async () => {
   const write = (body, extra = {}) => ({ book: 19, chapter: 23, verses: [3, 1, 2, 2], body, ...extra });
   await reader.post('/note', write('   '), 422);

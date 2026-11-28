@@ -3,14 +3,16 @@
   import { get } from '../lib/api.js';
   import { app } from '../lib/state.svelte.js';
   import { weekday, addDays } from '../lib/dates.js';
+  import Cycles from '../components/Cycles.svelte';
 
   let data = $state(null);
   let error = $state('');
   let month = $state(app.today.slice(0, 7));
 
-  onMount(async () => {
+  async function load() {
     try { data = await get('/progress'); } catch (e) { error = e.message; }
-  });
+  }
+  onMount(load);
 
   const counts = $derived(new Map((data?.chapters ?? []).map(([b, c, n]) => [`${b}-${c}`, n])));
 
@@ -63,6 +65,7 @@
     </section>
 
     <aside>
+      <Cycles cycles={data.cycles} current={data.current} onrestart={load} />
       <section class="card pad cal">
         <div class="spread">
           <button class="icbtn" aria-label="이전 달" onclick={() => (month = shift(month, -1))}>‹</button>

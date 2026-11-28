@@ -74,7 +74,7 @@ route('POST', '/read', function () {
         if (!$on) remove_mark(uid(), $book, $ch, $item[5], $item[2], $item[3]);
         elseif (!item_done(user_marks(uid()), $item)) add_mark(uid(), $book, $ch, $item[5], $item[2], $item[3], $ver, now());
     } elseif (!$on) {
-        q('DELETE FROM br_marks WHERE user_id=? AND book=? AND chapter=?', [uid(), $book, $ch]);
+        q('DELETE FROM br_marks WHERE user_id=? AND cycle=0 AND book=? AND chapter=?', [uid(), $book, $ch]);
     } elseif (!chapter_read($book, $ch)) {
         add_mark(uid(), $book, $ch, 1, 0, 0, $ver, now());
     }
@@ -96,10 +96,11 @@ route('GET', '/progress', function () {
     foreach (q('SELECT DATE(read_at) AS d, COUNT(*) AS n FROM br_marks WHERE user_id=? AND read_at >= ? GROUP BY DATE(read_at)', [uid(), $since]) as $r) {
         $calendar[$r['d']] = (int)$r['n'];
     }
-    // 완독 횟수 = 모든 장을 읽은 횟수의 최솟값
-    $completions = count($chapters) === 1189 ? min(array_column($chapters, 2)) : 0;
+    // 완독 횟수 = 기록해 둔 완독 + 지금 읽는 중에 모든 장을 읽은 횟수
+    $completions = completed_cycles(uid()) + (count($chapters) === 1189 ? min(array_column($chapters, 2)) : 0);
     $list = [];
     foreach (user_enrollments(uid()) as $e) $list[] = enrollment_summary($e, plan_row($e['plan_id']), user_marks(uid()));
     return ['chapters' => $chapters, 'calendar' => $calendar ?: new stdClass(),
-        'stats' => user_stats(uid()) + ['completions' => $completions], 'enrollments' => $list];
+        'stats' => user_stats(uid()) + ['completions' => $completions], 'enrollments' => $list,
+        'cycles' => user_cycles(uid()), 'current' => current_period(uid())];
 });
