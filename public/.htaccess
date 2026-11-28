@@ -7,6 +7,13 @@ Options -Indexes
   AddType text/javascript .js
 </IfModule>
 
+# 비밀번호가 평문으로 오가지 않도록 https 로 보낸다
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTPS} !=on
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+</IfModule>
+
 <FilesMatch "^\.">
   <IfModule mod_authz_core.c>
     Require all denied
