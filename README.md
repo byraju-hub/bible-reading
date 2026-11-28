@@ -130,3 +130,19 @@ bash tests/env.sh stop <작업폴더>
 - 일차는 읽는 요일의 순번입니다.
 - 맥체인 표는 R. M. M'Cheyne(1842)의 성경읽기표이며, 공개 자료 [scottdc92/christian_json](https://github.com/scottdc92/christian_json)을 받아 모든 절이 구약 1번, 신약·시편 2번인지 검사해 만들었습니다.
 - 역사순 표는 이 프로젝트에서 장 단위로 편성했습니다(`tools/build_plans.py`의 `CHRONO`).
+
+## 라이선스와 저작권
+
+ⓒ 2026 byraju with Claude.
+
+이 프로그램은 [GNU AGPL-3.0](LICENSE)(AGPL-3.0-only)으로 공개합니다.
+
+- 누구나 무료로 설치해 쓰고 고치고 나눌 수 있습니다.
+- 고친 프로그램을 배포하거나 웹 서비스로 운영하면, 고친 소스도 같은 라이선스로 이용자에게 제공해야 합니다.
+  화면 아래의 소스 링크(`src/components/Footer.svelte`)를 자신의 저장소 주소로 바꿔 주세요.
+- 어떠한 보증도 없이 있는 그대로 제공합니다. 자세한 조건은 [LICENSE](LICENSE)를 따릅니다.
+
+**라이선스가 적용되지 않는 것**
+- 성경 본문: 개역개정 ⓒ 대한성서공회, 쉬운성경 ⓒ 아가페, NIV ⓒ Biblica. 저장소에 들어 있지 않으며 각 저작권자의 조건을 따라야 합니다.
+- 화면에서 불러오는 글꼴(Noto Serif KR, Pretendard)은 각자의 라이선스(SIL Open Font License)를 따릅니다.
+
