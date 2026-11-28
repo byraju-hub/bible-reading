@@ -163,6 +163,13 @@ details[open] p { transition: opacity 220ms var(--ease), transform 220ms var(--e
 @starting-style { details[open] p { opacity: 0; transform: translateY(-4px); } }
 .close { display: grid; justify-items: center; gap: 16px; padding-block: 32px 112px; text-align: center; }
 .close p { color: var(--ink-2); }
+.contact { display: grid; justify-items: center; gap: 12px; width: min(440px, 100%); margin-top: 40px; padding-top: 32px; border-top: 1px solid var(--line); }
+.mail { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 8px 8px 8px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--page); }
+.mail span { font-size: 17px; user-select: all; word-break: break-all; text-align: left; }
+.copy { flex: none; min-width: 104px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; font-size: 14.5px; font-weight: 600; transition: background-color 160ms ease, transform 160ms var(--ease); }
+.copy:active { transform: scale(0.97); }
+.contact .note { min-height: 22px; }
+@media (hover: hover) and (pointer: fine) { .copy:hover { background: var(--accent-down); } }
 .foot { padding: 40px 0 56px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
 .foot .wrap { display: grid; justify-items: center; gap: 12px; text-align: center; }
 .foot b { margin-right: 8px; color: var(--ink); font-family: var(--serif); font-weight: 600; }

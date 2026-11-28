@@ -196,3 +196,22 @@ canvas.addEventListener('pointerdown', point);
 show(window.PLANS[1]); // 길의 모양이 잘 보이는 맥체인부터
 new ResizeObserver(() => draw()).observe(canvas);
 document.fonts?.ready.then(draw);
+
+// ---------- 이메일 복사 ----------
+let copyTimer;
+$('copy').addEventListener('click', async () => {
+  const email = $('email');
+  let ok = false;
+  try {
+    await navigator.clipboard.writeText(email.textContent);
+    ok = true;
+  } catch {
+    // 클립보드 권한이 없는 브라우저: 주소를 선택해 두고 옛 방식으로 시도
+    getSelection().selectAllChildren(email);
+    ok = document.execCommand('copy');
+  }
+  $('copy').textContent = ok ? '복사했어요' : '복사하기';
+  $('copy-state').textContent = ok ? '이메일 주소를 복사했습니다' : '주소를 길게 눌러 직접 복사해 주세요';
+  clearTimeout(copyTimer);
+  copyTimer = setTimeout(() => { $('copy').textContent = '복사하기'; $('copy-state').textContent = ''; }, 2400);
+});
