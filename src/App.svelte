@@ -3,6 +3,7 @@
   import { app, boot } from './lib/state.svelte.js';
   import { route, go } from './lib/router.svelte.js';
   import Icon from './components/Icon.svelte';
+  import Footer from './components/Footer.svelte';
   import Auth from './views/Auth.svelte';
   import Today from './views/Today.svelte';
   import Read from './views/Read.svelte';
@@ -77,6 +78,7 @@
     {:else}
       <Today />
     {/if}
+    <Footer />
   </main>
 
   <nav class="tabbar" aria-label="주 메뉴">

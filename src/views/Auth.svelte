@@ -3,6 +3,7 @@
   import { app, setUser } from '../lib/state.svelte.js';
   import { go } from '../lib/router.svelte.js';
   import Icon from '../components/Icon.svelte';
+  import Footer from '../components/Footer.svelte';
 
   let { mode } = $props();
   let form = $state({ username: '', password: '', password2: '', name: '', group_name: '', remember: true });
@@ -76,4 +77,5 @@
     </p>
     <p class="alt small">비밀번호를 잊으면 관리자에게 초기화를 요청하세요.</p>
   {/if}
+  <Footer />
 </main>
