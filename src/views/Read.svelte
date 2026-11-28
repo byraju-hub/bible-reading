@@ -1,12 +1,14 @@
 <script>
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { get, post } from '../lib/api.js';
   import { app, prefs, savePrefs, bookName, unitOf, refText, toast } from '../lib/state.svelte.js';
   import { go } from '../lib/router.svelte.js';
-  import { alignVerses, inRange } from '../lib/verses.js';
+  import { alignVerses, inRange, versesText } from '../lib/verses.js';
+  import { nthReadingDate, monthDay } from '../lib/dates.js';
   import Icon from '../components/Icon.svelte';
+  import NoteEditor from '../components/NoteEditor.svelte';
 
-  let { book, chapter, enrollment, day } = $props();
+  let { book, chapter, enrollment, day, focus = 0 } = $props();
 
   const meta = $derived(app.books[book - 1]);
   const valid = $derived(meta && chapter >= 1 && chapter <= meta.chapters);
@@ -21,6 +23,11 @@
   let busy = $state(false);
   let whole = $state(false);
   let fontOpen = $state(false);
+  let marks = $state({}); // 절 번호 → 형광펜 색(1~5)
+  let picked = $state([]); // 칠하려고 고른 절
+  let painting = $state(false);
+  let notes = $state([]);
+  let editing = $state(null); // { verses, note }
 
   const compare = $derived(prefs().compare);
   const planItem = $derived(items.find((i) => i.book === book && i.chapter === chapter));
@@ -57,13 +64,16 @@
       error = e.message;
       return;
     }
+    get('/highlights', { book, ch: chapter })
+      .then((r) => (marks = Object.fromEntries(r.highlights)))
+      .catch(() => {}); // 연결이 없으면 표시 없이 읽는다
+    get('/notes', { book, ch: chapter }).then((r) => (notes = r.notes)).catch(() => {});
     try {
+      freeDone = (await get('/read/state', { book, ch: chapter })).done;
       if (enrollment) {
         const r = await get('/day', { e: enrollment, d: day });
         items = r.items;
         summary = r.enrollment;
-      } else {
-        freeDone = (await get('/read/state', { book, ch: chapter })).done;
       }
     } catch (e) {
       toast(e.message);
@@ -92,12 +102,11 @@
         enrollment_id: inPlan ? enrollment : 0, day_no: inPlan ? day : 0, book, chapter,
         version: compare === 'none' ? 'krv' : compare, on: !done,
       });
+      freeDone = res.done;
       if (inPlan) {
         items = res.items;
         summary = res.enrollment;
         if (res.enrollment.status === 'done') toast('통독을 완주했습니다. 축하해요!');
-      } else {
-        freeDone = res.done;
       }
     } catch (e) {
       toast(e.message);
@@ -107,8 +116,63 @@
   }
 
   const NAMES = { easy: '쉬운성경', niv: 'NIV' };
+  const COLORS = ['노랑', '연두', '하늘', '분홍', '보라'];
+  const numbers = (v) => Array.from({ length: v.z - v.a + 1 }, (_, i) => v.a + i);
+  const colorOf = (v) => numbers(v).map((n) => marks[n]).find(Boolean) ?? 0;
+  const isPicked = (v) => numbers(v).some((n) => picked.includes(n));
+  const hasMark = $derived(picked.some((n) => marks[n]));
+
+  function pick(v) {
+    // 글자를 끌어 선택하는 중이면 건드리지 않는다
+    if (String(getSelection())) return;
+    const list = numbers(v);
+    picked = isPicked(v) ? picked.filter((n) => !list.includes(n)) : [...picked, ...list];
+  }
+  function pickKey(e, v) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    pick(v);
+  }
+  async function paint(color) {
+    painting = true;
+    try {
+      const res = await post('/highlight', { book, chapter, verses: picked, color });
+      marks = Object.fromEntries(res.highlights);
+      picked = [];
+    } catch (e) {
+      toast(e.message);
+    } finally {
+      painting = false;
+    }
+  }
+
+  /** 이 줄에서 끝나는 메모(마지막 절 아래에 보여 준다) */
+  const notesAt = (v) => notes.filter((n) => { const last = n.verses[n.verses.length - 1]; return last >= v.a && last <= v.z; });
+  const quoteOf = (verses) => (base ?? []).filter((v) => numbers(v).some((n) => verses.includes(n)));
+  const writeNote = () => (editing = { verses: [...picked].sort((a, b) => a - b), note: null });
+  function saved(list) {
+    notes = list;
+    editing = null;
+    picked = [];
+  }
+  // 메모 모아 보기에서 넘어오면 그 절로
+  let focused = false;
+  $effect(() => {
+    if (!focus || focused || !rows.length) return;
+    focused = true;
+    tick().then(() => document.querySelector(`[data-v="${focus}"]`)?.scrollIntoView({ block: 'center' }));
+  });
+
+  /** 지금 읽는 일차의 '오늘' 화면 */
+  const dayHome = $derived.by(() => {
+    if (!summary || day === summary.today_day) return { href: '#/', label: '오늘 통독을 마쳤어요' };
+    const date = nthReadingDate(summary.first_date, summary.weekdays, day);
+    return { href: date === app.today ? '#/' : `#/?date=${date}`, label: `${monthDay(date)} 분량을 마쳤어요` };
+  });
   const title = $derived(valid ? `${bookName(book)} ${chapter}${unitOf(book)}` : '');
-  const readHref = (b, c) => `#/read/${b}/${c}`;
+  // 같은 날 분량으로 넘어가면 통독 위치를 이어 간다
+  const readHref = (b, c) =>
+    `#/read/${b}/${c}${items.some((i) => i.book === b && i.chapter === c) ? `?e=${enrollment}&d=${day}` : ''}`;
 </script>
 
 {#if !valid}
@@ -130,7 +194,7 @@
     {/if}
     {#if inPlan}
       <div class="rd-prog">
-        <a href="#/">{day}일차 · {items.length}곳 중 {position + 1}번째</a>
+        <a href={dayHome.href}>{day}일차 · {items.length}곳 중 {position + 1}번째</a>
         <div class="bar"><i style="width:{(items.filter((i) => i.done).length / items.length) * 100}%"></i></div>
       </div>
     {/if}
@@ -152,6 +216,13 @@
         <button class="linkbtn" onclick={() => (whole = !whole)}>{whole ? '범위만 보기' : '장 전체 보기'}</button>
       </p>
     {/if}
+    <p class="muted small hl-hint">절을 누르면 형광펜으로 칠하거나 메모를 적을 수 있어요.</p>
+    {#snippet verse(v)}
+      <p data-v={v.a}>
+        <span class="mark hl{colorOf(v)}" class:picked={isPicked(v)} role="button" tabindex="0" aria-pressed={isPicked(v)}
+          onclick={() => pick(v)} onkeydown={(e) => pickKey(e, v)}><sup>{v.n}</sup>{v.t}</span>
+      </p>
+    {/snippet}
     <div class="text" class:two={loadedVersion !== 'none'}>
       {#if loadedVersion !== 'none'}
         <div class="colhead"><span>개역개정</span><span>{NAMES[loadedVersion]}</span></div>
@@ -161,14 +232,19 @@
           <div class="base">
             {#each row.base as v}
               {#if v.h}<h2>{v.h}</h2>{/if}
-              <p><sup>{v.n}</sup>{v.t}</p>
+              {@render verse(v)}
+              {#each notesAt(v) as n (n.id)}
+                <button class="memo" onclick={() => (editing = { verses: n.verses, note: n })}>
+                  <b>메모 · {versesText(n.verses)}</b><span>{n.body}</span>
+                </button>
+              {/each}
             {/each}
           </div>
           {#if loadedVersion !== 'none'}
             <div class="cmp" class:en={loadedVersion === 'niv'} lang={loadedVersion === 'niv' ? 'en' : 'ko'}>
               {#each row.other as v}
                 {#if v.h}<h3>{v.h}</h3>{/if}
-                <p><sup>{v.n}</sup>{v.t}</p>
+                {@render verse(v)}
               {/each}
             </div>
           {/if}
@@ -178,6 +254,7 @@
 
     <section class="card endbox">
       <p>{refText(book, chapter, ...range)}을 다 읽으셨나요?</p>
+      {#if inPlan && planItem.round > 1}<p class="round">이 통독에서 {planItem.round}번째 읽는 부분입니다.</p>{/if}
       <button class="readbtn" class:on={done} aria-pressed={done} disabled={busy} onclick={toggle}>
         <span class="ck"></span>{done ? '읽었어요' : '읽음'}
       </button>
@@ -186,9 +263,7 @@
           {#if nextItem}
             <a class="btn" href="#/read/{nextItem.book}/{nextItem.chapter}?e={enrollment}&d={day}">다음: {refText(nextItem.book, nextItem.chapter)}</a>
           {:else if inPlan}
-            <a class="btn" href={summary && day !== summary.today_day ? `#/plan/${summary.plan_id}?e=${summary.id}` : '#/'}>
-              {summary && day !== summary.today_day ? `${day}일차를 마쳤어요 · 일정 보기` : '오늘 통독을 마쳤어요'}
-            </a>
+            <a class="btn" href={dayHome.href}>{dayHome.label}</a>
           {:else if next}
             <a class="btn" href={readHref(...next)}>다음: {refText(...next)}</a>
           {/if}
@@ -197,4 +272,22 @@
       {/if}
     </section>
   {/if}
+{/if}
+
+{#if picked.length}
+  <div class="hl-space"></div>
+  <div class="palette" role="toolbar" aria-label="형광펜">
+    <span class="count">{picked.length}절</span>
+    {#each COLORS as name, i}
+      <button class="swatch hl{i + 1}" aria-label="{name}으로 칠하기" title={name} disabled={painting} onclick={() => paint(i + 1)}></button>
+    {/each}
+    <button class="linkbtn" disabled={painting || !hasMark} onclick={() => paint(0)}>지우기</button>
+    <button class="linkbtn" onclick={writeNote}>메모</button>
+    <button class="linkbtn" onclick={() => (picked = [])}>닫기</button>
+  </div>
+{/if}
+
+{#if editing}
+  <NoteEditor {book} {chapter} verses={editing.verses} note={editing.note} quote={quoteOf(editing.verses)}
+    onsaved={saved} onclose={() => (editing = null)} />
 {/if}

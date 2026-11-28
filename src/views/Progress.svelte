@@ -27,7 +27,7 @@
   const level = (n) => (!n ? 0 : n <= 2 ? 1 : n <= 4 ? 2 : 3);
 </script>
 
-<h1>지금까지 읽은 말씀</h1>
+<div class="spread title"><h1>지금까지 읽은 말씀</h1><a class="chip" href="#/notes">묵상 메모</a></div>
 {#if error}
   <p class="msg err">{error}</p>
 {:else if !data}

@@ -23,7 +23,7 @@
     {/each}
   </div>
 {:else}
-  <h1>성경</h1>
+  <div class="spread title"><h1>성경</h1><a class="chip" href="#/notes">묵상 메모</a></div>
   <p class="muted small">통독표와 상관없이 자유롭게 읽습니다. 여기서 읽은 장도 내 진도에 남습니다.</p>
   {#each [['구약', 0, 39], ['신약', 39, 66]] as [label, a, z]}
     <h2 class="section">{label}</h2>

@@ -14,10 +14,36 @@ export function shortDate(s) {
 export const longDate = (s) => `${shortDate(s)}요일`;
 export const weekday = (s) => parse(s).getUTCDay();
 
-/** 통독의 d일차 날짜. 미룬 일수는 today_day 에서 거꾸로 계산한다. */
-export function dayDate(today, enrollment, d) {
-  return addDays(today, d - enrollment.today_day);
+export const ALL_DAYS = 127;
+export const isReadingDate = (s, mask) => (mask & (1 << weekday(s))) !== 0;
+
+/** from 부터 length 일 안의 읽는 날 수 */
+export function countReadingDays(from, length, mask) {
+  let n = 0;
+  for (let i = 0; i < length; i++) if (isReadingDate(addDays(from, i), mask)) n++;
+  return n;
 }
+/** first 이후 n 번째 읽는 날(n >= 1). 서버의 일차 계산과 같다. */
+export function nthReadingDate(first, mask, n) {
+  const perWeek = [0, 1, 2, 3, 4, 5, 6].filter((i) => mask & (1 << i)).length;
+  if (!perWeek || n < 1) return first;
+  const weeks = Math.floor((n - 1) / perWeek);
+  let d = addDays(first, weeks * 7);
+  let left = n - weeks * perWeek;
+  for (;;) {
+    if (isReadingDate(d, mask) && --left === 0) return d;
+    d = addDays(d, 1);
+  }
+}
+export function weekdayText(mask) {
+  if (mask === ALL_DAYS) return '매일';
+  if (mask === 126) return '주일 쉼 (월–토)';
+  if (mask === 62) return '평일 (월–금)';
+  return [...WEEK].filter((_, i) => mask & (1 << i)).join('·');
+}
+export const monthDay = (s) => `${parse(s).getUTCMonth() + 1}월 ${parse(s).getUTCDate()}일`;
+export const weekdayName = (s) => WEEK[weekday(s)];
+export const diffDays = (a, b) => Math.round((parse(b) - parse(a)) / 86400000);
 export function ago(datetime, today) {
   if (!datetime) return '없음';
   const day = datetime.slice(0, 10);

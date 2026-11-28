@@ -9,7 +9,7 @@ function admin_target($id)
 function member_progress($userId)
 {
     $list = [];
-    foreach (user_enrollments($userId) as $e) $list[] = enrollment_summary($e, plan_row($e['plan_id']), enrollment_reads($e['id']));
+    foreach (user_enrollments($userId) as $e) $list[] = enrollment_summary($e, plan_row($e['plan_id']), user_marks($userId));
     return $list;
 }
 
@@ -17,13 +17,13 @@ route('GET', '/admin/stats', function () {
     $week = date('Y-m-d 00:00:00', strtotime('-6 days'));
     $daily = [];
     for ($i = 6; $i >= 0; $i--) $daily[date('Y-m-d', strtotime("-$i days"))] = ['chapters' => 0, 'users' => 0];
-    foreach (q('SELECT DATE(read_at) AS d, COUNT(*) AS n, COUNT(DISTINCT user_id) AS u FROM br_reads WHERE read_at >= ? GROUP BY DATE(read_at)', [$week]) as $r) {
+    foreach (q('SELECT DATE(read_at) AS d, COUNT(*) AS n, COUNT(DISTINCT user_id) AS u FROM br_marks WHERE read_at >= ? GROUP BY DATE(read_at)', [$week]) as $r) {
         $daily[$r['d']] = ['chapters' => (int)$r['n'], 'users' => (int)$r['u']];
     }
     return [
         'members' => (int)val("SELECT COUNT(*) FROM br_users WHERE status='active'"),
         'pending' => (int)val("SELECT COUNT(*) FROM br_users WHERE status='pending'"),
-        'today_readers' => (int)val('SELECT COUNT(DISTINCT user_id) FROM br_reads WHERE read_at >= ?', [today() . ' 00:00:00']),
+        'today_readers' => (int)val('SELECT COUNT(DISTINCT user_id) FROM br_marks WHERE read_at >= ?', [today() . ' 00:00:00']),
         'week_chapters' => array_sum(array_column($daily, 'chapters')),
         'daily' => $daily,
         'plans' => rows("SELECT p.name, COUNT(*) AS n FROM br_enrollments e JOIN br_plans p ON p.id=e.plan_id
@@ -33,8 +33,8 @@ route('GET', '/admin/stats', function () {
 
 route('GET', '/admin/users', function () {
     return ['users' => rows("SELECT u.id, u.username, u.name, u.email, u.group_name, u.role, u.status, u.created_at, u.last_login_at,
-        (SELECT MAX(read_at) FROM br_reads r WHERE r.user_id=u.id) AS last_read,
-        (SELECT COUNT(DISTINCT book, chapter) FROM br_reads r WHERE r.user_id=u.id) AS chapters
+        (SELECT MAX(read_at) FROM br_marks r WHERE r.user_id=u.id) AS last_read,
+        (SELECT COUNT(DISTINCT book, chapter) FROM br_marks r WHERE r.user_id=u.id) AS chapters
         FROM br_users u ORDER BY FIELD(u.status,'pending','active','blocked'), u.name, u.id")];
 }, 'admin');
 
@@ -68,7 +68,10 @@ route('POST', '/admin/user', function () {
     } elseif ($action === 'delete') {
         if ($self) throw new ApiError('자기 계정은 지울 수 없습니다.', 422);
         db()->beginTransaction();
-        q('DELETE FROM br_reads WHERE user_id=?', [$u['id']]);
+        q('DELETE FROM br_marks WHERE user_id=?', [$u['id']]);
+        if (val("SHOW TABLES LIKE 'br\\_reads\\_v1'")) q('DELETE FROM br_reads_v1 WHERE user_id=?', [$u['id']]);
+        q('DELETE FROM br_highlights WHERE user_id=?', [$u['id']]);
+        q('DELETE FROM br_notes WHERE user_id=?', [$u['id']]);
         q('DELETE FROM br_enrollments WHERE user_id=?', [$u['id']]);
         q('DELETE FROM br_users WHERE id=?', [$u['id']]);
         db()->commit();
@@ -94,15 +97,15 @@ route('GET', '/admin/group', function () {
     $list = rows("SELECT e.*, u.name, u.group_name AS affiliation FROM br_enrollments e JOIN br_users u ON u.id=e.user_id
                   WHERE e.group_id=? AND e.status<>'removed' ORDER BY u.group_name, u.name", [$g['id']]);
     foreach ($list as $e) {
-        $s = enrollment_summary($e, $plan, enrollment_reads($e['id']));
-        $last = val('SELECT MAX(read_at) FROM br_reads WHERE enrollment_id=?', [$e['id']]);
-        $dates = array_column(rows('SELECT DISTINCT DATE(read_at) AS d FROM br_reads WHERE enrollment_id=? ORDER BY d DESC', [$e['id']]), 'd');
+        $s = enrollment_summary($e, $plan, user_marks($e['user_id']));
+        $last = val('SELECT MAX(read_at) FROM br_marks WHERE user_id=?', [$e['user_id']]);
+        $dates = array_column(rows('SELECT DISTINCT DATE(read_at) AS d FROM br_marks WHERE user_id=? ORDER BY d DESC', [$e['user_id']]), 'd');
         $members[] = ['user_id' => (int)$e['user_id'], 'name' => $e['name'], 'affiliation' => $e['affiliation'],
             'percent' => $s['percent'], 'done' => $s['done'], 'behind' => $s['behind'], 'streak' => streak_from_dates($dates),
             'last_read' => $last, 'idle_days' => $last ? days_between(substr($last, 0, 10), today()) : null];
     }
-    $day = days_between($g['start_date'], today()) + 1;
-    return ['group' => $g, 'today_day' => $day, 'days' => (int)$plan['days'], 'members' => $members];
+    $as = ['start_date' => $g['start_date'], 'day_offset' => 0, 'weekdays' => $g['weekdays'], 'pace' => $g['pace']];
+    return ['group' => $g, 'today_day' => day_on($as, today()), 'days' => enrollment_days($as, $plan), 'members' => $members];
 }, 'admin');
 
 route('POST', '/admin/group', function () {
@@ -125,8 +128,9 @@ route('POST', '/admin/group', function () {
     if (!val('SELECT 1 FROM br_plans WHERE id=? AND is_public=1', [$planId])) throw new ApiError('통독표를 고르세요.', 422);
     $start = str_input('start_date', 10);
     if (!valid_date($start)) throw new ApiError('시작일을 확인하세요.', 422);
-    q('INSERT INTO br_groups (name, plan_id, start_date, description, is_open, created_by, created_at) VALUES (?,?,?,?,?,?,?)',
-        [$name, $planId, $start, $desc, $open, uid(), now()]);
+    [$mask, $pace] = weekday_input();
+    q('INSERT INTO br_groups (name, plan_id, start_date, weekdays, pace, description, is_open, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?)',
+        [$name, $planId, $start, $mask, $pace, $desc, $open, uid(), now()]);
     return ['id' => last_id()];
 }, 'admin');
 

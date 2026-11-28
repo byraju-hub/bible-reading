@@ -60,6 +60,8 @@ CREATE TABLE IF NOT EXISTS br_groups (
   name VARCHAR(60) NOT NULL,
   plan_id INT UNSIGNED NOT NULL,
   start_date DATE NOT NULL,
+  weekdays TINYINT UNSIGNED NOT NULL DEFAULT 127,
+  pace VARCHAR(4) NOT NULL DEFAULT 'fit',
   description VARCHAR(255) NOT NULL DEFAULT '',
   is_open TINYINT NOT NULL DEFAULT 1,
   created_by INT UNSIGNED NOT NULL,
@@ -73,6 +75,8 @@ CREATE TABLE IF NOT EXISTS br_enrollments (
   group_id INT UNSIGNED NULL,
   start_date DATE NOT NULL,
   day_offset INT NOT NULL DEFAULT 0,
+  weekdays TINYINT UNSIGNED NOT NULL DEFAULT 127,
+  pace VARCHAR(4) NOT NULL DEFAULT 'fit',
   status VARCHAR(10) NOT NULL DEFAULT 'active',
   paused_at DATE NULL,
   created_at DATETIME NOT NULL,
@@ -81,18 +85,43 @@ CREATE TABLE IF NOT EXISTS br_enrollments (
   INDEX (group_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS br_reads (
-  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+-- 읽음 표시: 회원마다 성경 한 권. round = 회차, v_from 0 = 장 전체
+CREATE TABLE IF NOT EXISTS br_marks (
   user_id INT UNSIGNED NOT NULL,
-  enrollment_id INT UNSIGNED NOT NULL DEFAULT 0,
-  day_no SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   book TINYINT UNSIGNED NOT NULL,
   chapter SMALLINT UNSIGNED NOT NULL,
+  round SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+  v_from SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  v_to SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   version VARCHAR(8) NOT NULL DEFAULT 'krv',
   read_at DATETIME NOT NULL,
-  UNIQUE KEY uq_read (user_id, enrollment_id, day_no, book, chapter),
+  PRIMARY KEY (user_id, book, chapter, round, v_from),
   INDEX (user_id, read_at),
-  INDEX (user_id, book, chapter),
-  INDEX (enrollment_id),
   INDEX (read_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 형광펜: 절 단위, 색 1~5
+CREATE TABLE IF NOT EXISTS br_highlights (
+  user_id INT UNSIGNED NOT NULL,
+  book TINYINT UNSIGNED NOT NULL,
+  chapter SMALLINT UNSIGNED NOT NULL,
+  verse SMALLINT UNSIGNED NOT NULL,
+  color TINYINT UNSIGNED NOT NULL,
+  updated_at DATETIME NOT NULL,
+  PRIMARY KEY (user_id, book, chapter, verse)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 묵상 메모
+CREATE TABLE IF NOT EXISTS br_notes (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  book TINYINT UNSIGNED NOT NULL,
+  chapter SMALLINT UNSIGNED NOT NULL,
+  verse_from SMALLINT UNSIGNED NOT NULL,
+  verses VARCHAR(800) NOT NULL,
+  body VARCHAR(500) NOT NULL,
+  created_at DATETIME NOT NULL,
+  updated_at DATETIME NOT NULL,
+  INDEX (user_id, book, chapter),
+  INDEX (user_id, updated_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

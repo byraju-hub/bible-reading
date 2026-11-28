@@ -23,3 +23,14 @@ export function alignVerses(base, other = []) {
 export function inRange(verses, from, to) {
   return from ? verses.filter((v) => v.z >= from && v.a <= to) : verses;
 }
+
+/** [1,2,3,5] → "1-3, 5절" */
+export function versesText(numbers) {
+  const parts = [];
+  for (const n of [...numbers].sort((a, b) => a - b)) {
+    const last = parts[parts.length - 1];
+    if (last && n === last[1] + 1) last[1] = n;
+    else parts.push([n, n]);
+  }
+  return `${parts.map(([a, z]) => (a === z ? a : `${a}-${z}`)).join(', ')}절`;
+}

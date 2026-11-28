@@ -26,13 +26,13 @@ function my_enrollment($id)
 
 route('GET', '/plans', function () {
     $plans = rows('SELECT * FROM br_plans WHERE is_public=1 OR (created_by=? AND slug IS NULL AND is_public=0 AND hidden=0) ORDER BY (slug IS NULL AND is_public=0), sort, id', [uid()]);
-    $groups = rows("SELECT g.id, g.name, g.description, g.start_date, g.plan_id, p.name AS plan_name, p.days,
+    $groups = rows("SELECT g.id, g.name, g.description, g.start_date, g.plan_id, g.weekdays, g.pace, p.name AS plan_name, p.days,
                       (SELECT COUNT(*) FROM br_enrollments e WHERE e.group_id=g.id AND e.status<>'removed') AS members,
                       (SELECT e.id FROM br_enrollments e WHERE e.group_id=g.id AND e.user_id=? AND e.status<>'removed' LIMIT 1) AS enrollment_id
                     FROM br_groups g JOIN br_plans p ON p.id=g.plan_id WHERE g.is_open=1 ORDER BY g.start_date DESC, g.id DESC", [uid()]);
     $mine = [];
     foreach (user_enrollments(uid()) as $e) {
-        $mine[] = enrollment_summary($e, plan_row($e['plan_id']), enrollment_reads($e['id']));
+        $mine[] = enrollment_summary($e, plan_row($e['plan_id']), user_marks(uid()));
     }
     return ['plans' => array_map('plan_public', $plans), 'groups' => $groups, 'enrollments' => $mine];
 });
@@ -41,18 +41,19 @@ route('GET', '/plans/show', function () {
     $eid = int_get('e');
     $e = $eid ? my_enrollment($eid) : null;
     $p = $e ? plan_row($e['plan_id']) : visible_plan(int_get('id'));
-    $reads = $e ? enrollment_reads($e['id']) : [];
+    $marks = $e ? user_marks(uid()) : [];
     $schedule = [];
-    $items = plan_items($p);
-    for ($d = 1; $d <= (int)$p['days']; $d++) {
+    $items = $e ? enrollment_items($e, $p) : plan_items($p);
+    $days = $e ? enrollment_days($e, $p) : (int)$p['days'];
+    for ($d = 1; $d <= $days; $d++) {
         $list = [];
         foreach ($items[$d] ?? [] as $it) {
-            $list[] = [$it[0], $it[1], $it[2], $it[3], isset($reads[$d]["{$it[0]}-{$it[1]}"]) ? 1 : 0];
+            $list[] = [$it[0], $it[1], $it[2] ?? 0, $it[3] ?? 0, $e && item_done($marks, $it) ? 1 : 0];
         }
         $schedule[] = $list;
     }
     return ['plan' => plan_public($p), 'schedule' => $schedule,
-        'enrollment' => $e ? enrollment_summary($e, $p, $reads) : null];
+        'enrollment' => $e ? enrollment_summary($e, $p, $marks) : null];
 });
 
 route('POST', '/plans/custom', function () {
@@ -99,11 +100,15 @@ route('POST', '/enroll', function () {
         if ($old) {
             // 나갔다가 다시 참여하면 읽은 기록을 이어서
             if ($old['status'] === 'removed') q("UPDATE br_enrollments SET status='active', finished_at=NULL WHERE id=?", [$old['id']]);
+            sync_statuses(uid());
             return ['id' => (int)$old['id']];
         }
         $planId = (int)$g['plan_id'];
         $start = $g['start_date'];
+        $mask = (int)$g['weekdays'];
+        $pace = $g['pace'];
     } else {
+        [$mask, $pace] = weekday_input();
         $planId = (int)visible_plan(int_input('plan_id'))['id'];
         $start = str_input('start_date', 10) ?: today();
         if (!valid_date($start) || abs(days_between(today(), $start)) > 1500) throw new ApiError('시작일을 확인하세요.', 422);
@@ -113,9 +118,11 @@ route('POST', '/enroll', function () {
     if ((int)val("SELECT COUNT(*) FROM br_enrollments WHERE user_id=? AND status IN ('active','paused')", [uid()]) >= 10) {
         throw new ApiError('동시에 진행하는 통독은 10개까지입니다.', 422);
     }
-    q('INSERT INTO br_enrollments (user_id, plan_id, group_id, start_date, status, created_at) VALUES (?,?,?,?,?,?)',
-        [uid(), $planId, $gid ?: null, $start, 'active', now()]);
-    return ['id' => last_id()];
+    q('INSERT INTO br_enrollments (user_id, plan_id, group_id, start_date, weekdays, pace, status, created_at) VALUES (?,?,?,?,?,?,?,?)',
+        [uid(), $planId, $gid ?: null, $start, $mask, $pace, 'active', now()]);
+    $id = last_id();
+    sync_statuses(uid()); // 이미 다 읽은 범위면 바로 완주
+    return ['id' => $id];
 });
 
 route('POST', '/enroll/update', function () {
@@ -125,15 +132,34 @@ route('POST', '/enroll/update', function () {
         if ($e['group_id']) throw new ApiError('공동 통독은 일시정지할 수 없습니다.', 422);
         q("UPDATE br_enrollments SET status='paused', paused_at=? WHERE id=?", [today(), $e['id']]);
     } elseif ($action === 'resume' && $e['status'] === 'paused') {
-        $add = max(0, days_between($e['paused_at'], today()));
-        q("UPDATE br_enrollments SET status='active', paused_at=NULL, day_offset=day_offset+? WHERE id=?", [$add, $e['id']]);
+        $offset = (int)$e['day_offset'];
+        if ($e['paused_at'] !== today()) {
+            // 멈춘 날의 일차가 오늘(쉬는 날이면 다음 읽는 날)에 이어지도록
+            $mask = (int)$e['weekdays'];
+            $day = day_on($e, $e['paused_at']);
+            if ($day > 0) {
+                $k = is_reading_date(today(), $mask) ? $day : $day - 1;
+                $offset = days_between($e['start_date'], reading_day_back(today(), $mask, $k));
+            } else {
+                $offset += max(0, days_between($e['paused_at'], today()));
+            }
+        }
+        q("UPDATE br_enrollments SET status='active', paused_at=NULL, day_offset=? WHERE id=?", [$offset, $e['id']]);
     } elseif ($action === 'reschedule' && $e['status'] === 'active') {
         if ($e['group_id']) throw new ApiError('공동 통독은 일정을 바꿀 수 없습니다.', 422);
-        $s = enrollment_summary($e, plan_row($e['plan_id']), enrollment_reads($e['id']));
+        $s = enrollment_summary($e, plan_row($e['plan_id']), user_marks(uid()));
         if (!$s['first_open']) throw new ApiError('남은 일정이 없습니다.', 422);
-        // 못 끝낸 첫 일차가 오늘이 되도록
-        $offset = days_between($e['start_date'], today()) - $s['first_open'] + 1;
+        // 못 끝낸 첫 일차가 오늘(쉬는 날이면 다음 읽는 날)이 되도록
+        $mask = (int)$e['weekdays'];
+        $k = is_reading_date(today(), $mask) ? $s['first_open'] : $s['first_open'] - 1;
+        $offset = days_between($e['start_date'], reading_day_back(today(), $mask, $k));
         q('UPDATE br_enrollments SET day_offset=? WHERE id=?', [$offset, $e['id']]);
+    } elseif ($action === 'weekdays' && $e['status'] !== 'done') {
+        if ($e['group_id']) throw new ApiError('공동 통독은 정해진 요일을 따릅니다.', 422);
+        if ($e['status'] === 'paused') throw new ApiError('다시 시작한 뒤에 바꿀 수 있습니다.', 422);
+        [$mask, $pace] = weekday_input();
+        change_weekdays($e, plan_row($e['plan_id']), $mask, $pace);
+        sync_statuses(uid());
     } elseif ($action === 'remove') {
         q("UPDATE br_enrollments SET status='removed' WHERE id=?", [$e['id']]);
     } else {

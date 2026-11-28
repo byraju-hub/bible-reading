@@ -25,31 +25,76 @@ function chapter_units(array $books)
     return $out;
 }
 
-/** 순서를 지키며 절 수가 고르게 days 일로 나눈다. 장 수 >= days 여야 한다. */
-function split_by_verses(array $units, $days)
+/** 순서를 지키며 가중치(절 수)가 고르게 days 묶음으로 나눈다. 항목 수 >= days 여야 한다. */
+function split_weighted(array $list, array $w, $days)
 {
-    $vc = br_verse_counts();
-    $w = [];
-    foreach ($units as [$b, $c]) $w[] = $vc[$b - 1][$c - 1];
-    $n = count($units);
+    $n = count($list);
     $total = array_sum($w);
     $done = 0;
     $i = 0;
     $out = [];
     for ($d = 1; $d <= $days; $d++) {
         $target = $total * $d / $days;
-        $day = [$units[$i]];
+        $day = [$list[$i]];
         $done += $w[$i];
         $i++;
         while ($i < $n && $n - $i > $days - $d && $done + $w[$i] / 2 <= $target) {
-            $day[] = $units[$i];
+            $day[] = $list[$i];
             $done += $w[$i];
             $i++;
         }
-        if ($d === $days) while ($i < $n) $day[] = $units[$i++];
+        if ($d === $days) while ($i < $n) $day[] = $list[$i++];
         $out[$d] = $day;
     }
     return $out;
+}
+function split_by_verses(array $units, $days)
+{
+    $vc = br_verse_counts();
+    $w = [];
+    foreach ($units as [$b, $c]) $w[] = $vc[$b - 1][$c - 1];
+    return split_weighted($units, $w, $days);
+}
+
+/** 한 날에 같은 장이 두 번 들어가면 하나로 합친다(읽음 기록은 날·책·장 단위). */
+function merge_same_chapter(array $items)
+{
+    $out = [];
+    foreach ($items as $it) {
+        $k = "{$it[0]}-{$it[1]}";
+        if (!isset($out[$k])) { $out[$k] = $it; continue; }
+        $a = $out[$k];
+        $from = $to = 0;
+        // 이어지는 절 범위면 합치고, 그 밖에는 장 전체
+        if ($a[2] && $it[2] && $it[2] <= $a[3] + 1 && $a[2] <= $it[3] + 1) {
+            $from = min($a[2], $it[2]);
+            $to = max($a[3], $it[3]);
+            if ($from === 1 && $to >= br_verse_counts()[$it[0] - 1][$it[1] - 1]) $from = $to = 0;
+        }
+        $out[$k][2] = $from;
+        $out[$k][3] = $to;
+    }
+    return array_values($out);
+}
+
+/** 통독표 전체 분량을 순서대로 n 일에 다시 나눈다. */
+function redistribute(array $plan, $n)
+{
+    static $cache = [];
+    $key = "{$plan['id']}-$n";
+    if (isset($cache[$key])) return $cache[$key];
+    $items = plan_items($plan);
+    $vc = br_verse_counts();
+    $flat = $w = [];
+    for ($d = 1; $d <= (int)$plan['days']; $d++) {
+        foreach ($items[$d] ?? [] as $it) {
+            $it += [2 => 0, 3 => 0, 4 => ''];
+            $flat[] = $it;
+            $w[] = $it[2] ? $it[3] - $it[2] + 1 : $vc[$it[0] - 1][$it[1] - 1];
+        }
+    }
+    $days = count($flat) >= $n ? split_weighted($flat, $w, $n) : spread_sparse($flat, $n);
+    return $cache[$key] = array_map('merge_same_chapter', $days);
 }
 
 /** 장 수가 days 보다 적은 흐름: 고르게 띄워서 배치(빈 날 허용) */

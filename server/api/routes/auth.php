@@ -40,6 +40,7 @@ function add_attempt($kind, $key)
 }
 
 route('GET', '/auth/me', function () {
+    migrate();
     $u = current_user();
     return ['user' => $u ? public_user($u) : null, 'site' => site_info(), 'today' => today()];
 }, 'public');

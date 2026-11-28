@@ -2,6 +2,7 @@
 // 설치·업데이트: 테이블 만들기, 기본 통독표, 첫 관리자. config.php 의 setup_key 가 필요하다.
 require __DIR__ . '/../api/lib/core.php';
 require __DIR__ . '/../api/lib/plans.php';
+require __DIR__ . '/../api/lib/migrate.php';
 
 header('Cache-Control: no-store');
 header('X-Frame-Options: DENY');
@@ -52,7 +53,9 @@ try {
         }
         $added = seed_plans();
         if (!val("SELECT 1 FROM br_settings WHERE k='join_mode'")) set_setting('join_mode', 'open');
-        set_setting('schema_version', '1');
+        // 새 설치는 최신 구조, 이전 설치는 올려 준다
+        if (!val("SELECT 1 FROM br_settings WHERE k='schema_version'")) set_setting('schema_version', (string)BR_SCHEMA);
+        migrate();
         protect_data_dir();
         if (!$adminExists) {
             if (val('SELECT 1 FROM br_users WHERE username=?', [$username])) throw new Exception('이미 있는 아이디입니다.');

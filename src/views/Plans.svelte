@@ -3,12 +3,16 @@
   import { get, post } from '../lib/api.js';
   import { app, toast } from '../lib/state.svelte.js';
   import { go } from '../lib/router.svelte.js';
-  import { shortDate } from '../lib/dates.js';
+  import { shortDate, weekdayText } from '../lib/dates.js';
+  import WeekdayPicker from '../components/WeekdayPicker.svelte';
 
   let data = $state(null);
   let error = $state('');
   let selected = $state(0);
   let startDate = $state(app.today);
+  let weekdays = $state(127);
+  let pace = $state('fit');
+  let editing = $state(null); // { id, weekdays, pace }
   let custom = $state({ open: false, name: '', scope: 'all', days: 365, books: [] });
   let busy = $state(false);
 
@@ -26,7 +30,7 @@
     try { await fn(); } catch (e) { toast(e.message); } finally { busy = false; }
   }
   const start = (plan) => act(async () => {
-    await post('/enroll', { plan_id: plan.id, start_date: startDate });
+    await post('/enroll', { plan_id: plan.id, start_date: startDate, weekdays, pace });
     toast(`통독을 시작했습니다: ${plan.name}`);
     go('#/');
   });
@@ -38,6 +42,12 @@
   const change = (e, action, question) => act(async () => {
     if (question && !confirm(question)) return;
     await post('/enroll/update', { id: e.id, action });
+    await load();
+  });
+  const saveWeekdays = () => act(async () => {
+    await post('/enroll/update', { id: editing.id, action: 'weekdays', weekdays: editing.weekdays, pace: editing.pace });
+    editing = null;
+    toast('읽는 요일을 바꿨습니다.');
     await load();
   });
   const create = (ev) => {
@@ -74,6 +84,7 @@
           {#if e.status === 'paused'}<span class="chip gold">일시정지</span>{:else}<span class="chip">{e.percent}%</span>{/if}
         </div>
         <div class="bar"><i style="width:{e.percent}%"></i></div>
+        <p class="facts">{weekdayText(e.weekdays)} · 모두 {e.days}일</p>
         <p class="actions">
           <a href="#/plan/{e.plan_id}?e={e.id}">일정</a>
           {#if !e.group_id}
@@ -81,11 +92,18 @@
               <button class="linkbtn" disabled={busy} onclick={() => change(e, 'resume')}>다시 시작</button>
             {:else}
               <button class="linkbtn" disabled={busy} onclick={() => change(e, 'pause')}>일시정지</button>
+              <button class="linkbtn" aria-expanded={editing?.id === e.id}
+                onclick={() => (editing = editing?.id === e.id ? null : { id: e.id, weekdays: e.weekdays, pace: e.pace })}>요일 바꾸기</button>
             {/if}
           {/if}
           <button class="linkbtn danger" disabled={busy}
             onclick={() => change(e, 'remove', '이 통독을 그만둘까요? 읽은 기록은 내 진도에 남습니다.')}>그만두기</button>
         </p>
+        {#if editing?.id === e.id}
+          <WeekdayPicker bind:weekdays={editing.weekdays} bind:pace={editing.pace} start={e.start_date} planDays={e.plan_days} />
+          <p class="small muted">읽은 장은 새 일정에 그대로 표시됩니다.</p>
+          <button class="btn block" disabled={busy} onclick={saveWeekdays}>이 요일로 바꾸기</button>
+        {/if}
       </article>
     {/each}
   {/if}
@@ -96,7 +114,7 @@
       <article class="card plan group">
         <div class="spread"><h3>{g.name}</h3><span class="chip gold">공동 통독</span></div>
         {#if g.description}<p>{g.description}</p>{/if}
-        <p class="facts">{g.plan_name} · {g.days}일 · {shortDate(g.start_date)}요일 시작 · {g.members}명 참여</p>
+        <p class="facts">{g.plan_name} · {weekdayText(g.weekdays)} · {shortDate(g.start_date)}요일 시작 · {g.members}명 참여</p>
         {#if g.enrollment_id}
           <p class="actions"><a href="#/plan/{g.plan_id}?e={g.enrollment_id}">참여 중 · 일정 보기</a></p>
         {:else}
@@ -109,7 +127,7 @@
   <h2 class="section">통독표</h2>
   {#each data.plans as p (p.id)}
     <article class="card plan" class:sel={selected === p.id}>
-      <button class="plan-pick" aria-expanded={selected === p.id} onclick={() => { selected = selected === p.id ? 0 : p.id; startDate = app.today; }}>
+      <button class="plan-pick" aria-expanded={selected === p.id} onclick={() => { selected = selected === p.id ? 0 : p.id; startDate = app.today; weekdays = 127; pace = 'fit'; }}>
         <span class="spread"><h3>{p.name}</h3><span class="muted small">{p.days}일</span></span>
         <span class="desc">{p.description}</span>
       </button>
@@ -118,6 +136,7 @@
           <p class="msg">이미 진행 중인 통독표입니다.</p>
         {:else}
           <label class="inp">시작일<input type="date" bind:value={startDate} /></label>
+          <WeekdayPicker bind:weekdays bind:pace start={startDate || app.today} planDays={p.days} />
           <button class="btn block" disabled={busy} onclick={() => start(p)}>이 통독표로 시작</button>
         {/if}
         <p class="actions">
