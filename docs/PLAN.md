@@ -1,11 +1,10 @@
 # 성경통독 프로그램 (bible-reading) — 구조·설계 계획서
 
 - 작성일: 2026-11-28
-- 상태: **1차 개발 완료, cafe24 `/br` 배포함. 설치 화면에서 첫 관리자를 만드는 일이 남음.** (2026-11-28)
-- 배포 위치: `https://byraju.mycafe24.com/br/` (cafe24 `~/www/br`)
+- 상태: 처음 계획서에 이후 변경(13장)을 덧붙인 기록. 현재 기능과 설치 방법은 [README](../README.md) 참고.
+- 배포 위치: 웹 폴더 `br/`
 - DB 접두어: `br_`
-- 저장소: `github.com/byraju-hub/bible-reading` (비공개)
-- 디자인 시안: [`design/mockup.html`](../design/mockup.html)
+- 저장소: `github.com/byraju-hub/bible-reading`
 
 ---
 
@@ -212,7 +211,6 @@ bible-reading/
 ├─ server/             PHP: api/{index.php, lib/, routes/}, install/, data/(본문, git 제외)
 ├─ tools/              split_bible.py, build_plans.py, make_icons.py, stage.mjs
 ├─ tests/              verses.test.mjs, api.test.mjs, env.sh
-├─ docs/  design/
 └─ build/br/           npm run stage 결과 → cafe24 ~/www/br
 ```
 
@@ -220,11 +218,7 @@ bible-reading/
 
 ## 10. 배포
 
-- 대상: cafe24 `~/www/br` → `https://byraju.mycafe24.com/br/`
-- 방법: 기존 `/cm`과 같이 `curl`로 SFTP(포트 22) 업로드. 접속 정보는 기존 파일(`church_manage\자료\ftp&db-info.txt`)에서 읽고, 값은 화면이나 저장소에 남기지 않는다.
-- `index.html`은 마지막에 올린다. 사이트 방문 집계 줄(`<script src="/stats/t.js" defer>`)을 다른 사이트와 같이 넣을지 확인 필요.
-- 본문 파일 3,567개는 처음 한 번만 올리고, 이후에는 바뀐 파일만 올린다.
-- DB는 `/si`·`/cm`과 같은 cafe24 DB를 쓰고 `br_` 접두어로 구분한다.
+설치와 업로드 방법은 [README](../README.md) 참고.
 
 ---
 
@@ -240,7 +234,7 @@ bible-reading/
 | 5. 진도 | 66권 격자, 달력, 연속일 | 완료(로컬) |
 | 6. 관리자 | 현황, 회원, 공동 통독, 통독표, 설정 | 완료(로컬) |
 | 7. 마무리 | PWA·오프라인, 어두운 화면 | 완료(로컬) |
-| 8. 배포 | cafe24 `/br` 업로드, 접근 차단·https 확인 | 완료(2026-11-28, PHP 8.4·MariaDB 10.6) |
+| 8. 배포 | `/br` 업로드, 접근 차단·https 확인 | 완료(2026-11-28, PHP 8.4·MariaDB 10.6) |
 | 9. 확인 | 설치·첫 관리자, 서버에서 실제 사용, 아이폰·안드로이드 | **남음** |
 
 2차 후보: 본문 검색, 형광펜·메모, 하루 읽기 알림, 통독 완주 증서(PDF), 오디오 연결.

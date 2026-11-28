@@ -1,72 +1,132 @@
-# bible-reading · 성경통독
+# 성경통독 (bible-reading)
 
-교인별로 통독표를 정해 날마다 성경을 읽고, 장 끝에서 **읽음**을 눌러 기록하는 웹 프로그램.
-개역개정을 기본으로 쉬운성경·NIV 대조 읽기를 지원한다.
+교인마다 통독표를 정해 날마다 성경을 읽고 읽은 곳을 기록하는 웹 프로그램입니다.
+휴대폰 홈 화면에 추가해 앱처럼 쓸 수 있고, PHP와 MariaDB를 쓰는 웹 호스팅에서 동작합니다.
 
-- 화면: Svelte 5 + Vite (해시 라우팅, PWA)
-- 서버: PHP 7.4+ · MariaDB (테이블 접두어 `br_`)
-- 배포 위치: https://byraju.mycafe24.com/br/ (cafe24 `~/www/br`)
-- 계획서: [docs/PLAN.md](docs/PLAN.md) · 디자인 시안: [design/mockup.html](design/mockup.html)
+> **성경 본문은 포함되어 있지 않습니다.** 개역개정(대한성서공회), 쉬운성경(아가페), NIV(Biblica)는
+> 저작권이 있는 역본입니다. 사용 권한을 확보한 본문을 직접 준비해야 하며, 공개 범위도 각 저작권자의 조건을 따라야 합니다.
 
-## 처음 준비
+## 기능
+
+**읽기**
+- 개역개정을 기본으로 쉬운성경·NIV 대조 (휴대폰은 절 아래, 넓은 화면은 좌우 나란히)
+- 글자 크기와 어두운 화면 설정, 한 번 읽은 장은 연결이 없어도 보기
+- 절 단위 형광펜(5색)
+- 여러 절을 골라 쓰는 묵상 메모(500자). 형광펜과 메모는 본인만 봅니다.
+
+**통독**
+- 통독표 9종: 성경 순서 1년·2년, 맥체인, 역사순, 구약·신약 함께, 90일, 신약 90일·하루 한 장, 호너 시스템
+- 범위와 기간을 정해 직접 만들기
+- 읽는 요일 설정(예: 주일 쉬기): 기간을 유지하고 분량을 다시 나누거나, 분량을 유지하고 기간을 늘립니다.
+- 오늘 화면에서 지난 날과 다음 날 분량 읽기, 일정 다시 짜기, 일시정지
+- 장 끝의 "읽음" 표시는 회원마다 성경 한 권에 남아 어느 화면에서나 같게 보입니다.
+- 내 진도: 66권 격자, 달력, 연속일
+- 처음부터 다시 읽기와 통독 기록(언제부터 언제까지 몇 독)
+
+**관리**
+- 가입 방식 선택(바로 사용 / 승인 후 사용 / 받지 않음), 회원 관리, 비밀번호 초기화
+- 함께 읽는 공동 통독과 참여자별 진도(CSV 내려받기)
+- CSV로 통독표 올리기, 공지 한 줄
+
+## 구성
+
+| 영역 | 사용 |
+|---|---|
+| 화면 | Svelte 5 + Vite (해시 라우팅, 서비스 워커) |
+| 서버 | PHP (7.4 이상을 목표로 작성, 8.2와 8.4에서 실행) |
+| DB | MariaDB (10.4와 10.6에서 실행), 테이블 이름은 `br_`로 시작 |
+
+```
+src/       Svelte 화면
+public/    그대로 복사되는 파일 (서비스 워커, 아이콘, .htaccess)
+server/    PHP API, 설치 화면, 본문 폴더(data/)
+tools/     본문 변환, 통독표 생성, 빌드 묶기, 업로드
+tests/     자동 시험
+docs/      처음 계획서
+```
+
+## 준비
+
+Node.js 22.12 이상과 Python 3.9 이상이 필요합니다.
 
 ```bash
 npm install
-# 성경 본문(저작권 역본이라 저장소에 없음): bible.json, easy.json, niv.json 이 있는 폴더를 지정
-python tools/split_bible.py ../sermon-inventory/data
+python tools/split_bible.py <본문 JSON 폴더>
 ```
 
-## 만들기·시험 (Windows + XAMPP, Git Bash)
+본문 폴더에는 `bible.json`(개역개정), `easy.json`(쉬운성경), `niv.json`(NIV)이 있어야 합니다.
+각 파일은 66권을 순서대로 담은 다음 형식입니다.
+
+```json
+{
+  "version": "역본 이름",
+  "books": [
+    {
+      "order": 1,
+      "name": "창세기",
+      "verses": [
+        { "chapter": 1, "verse": "1", "v1": 1, "v2": 1, "text": "본문", "title": "소제목(선택)" }
+      ]
+    }
+  ]
+}
+```
+
+두 절이 합쳐진 줄은 `"verse": "18-19", "v1": 18, "v2": 19`처럼 적습니다.
+
+## 설치
+
+1. `npm run stage`를 실행하면 서버에 올릴 파일이 `build/br/`에 모입니다.
+2. `build/br/`의 내용을 웹 폴더(예: `br/`)에 올립니다.
+3. 서버의 `api/config.sample.php`를 `config.php`로 복사하고 DB 정보와 `setup_key`(임의의 긴 값)를 넣습니다.
+4. `https://내주소/br/install/`에서 설치 키를 입력하고 첫 관리자를 만듭니다.
+5. `https://내주소/br/data/bible/krv/1.json`이 **열리지 않는지(403)** 확인합니다.
+   `.htaccess`를 쓰지 않는 서버(nginx 등)에서는 `data/`, `api/lib/`, `api/routes/`를 직접 막아야 합니다.
+
+HTTPS를 사용합니다. 업데이트할 때 파일을 덮어쓰면 DB 구조는 자동으로 맞춰지고, 새로 추가된 기본 통독표는 `install/`에서 "업데이트 실행"을 눌러 넣습니다.
+
+설치 직후의 가입 방식은 "가입하면 바로 사용"입니다. 아는 사람만 쓰게 하려면 관리 → 설정에서 바꾸세요.
+
+`index.html`의 `/stats/t.js` 줄은 제작자 서버의 방문 집계용입니다. 다른 곳에 설치할 때는 지워 주세요.
+
+### SFTP로 올리기 (선택, Windows)
+
+`tools/deploy.py`는 카페24 형식(웹 폴더 `www/`, SFTP 포트 22)에 맞춘 업로드 도구입니다.
+접속 정보 파일은 저장소 밖에 두고 `이름 : 값` 줄로 적습니다.
+(`FTP/SSH 주소`, `FTP/SSH 아이디`, `FTP/SSH 비밀번호`, `DB 주소`, `DB 아이디`, `DB 비밀번호`, `DB 포트`)
 
 ```bash
-npm run stage                          # 화면 빌드 + 서버 + 본문 → build/br
-bash tests/env.sh start <작업폴더>      # 임시 MariaDB(3307, 새 DB) + php -S 8090
-npm test                               # 절 맞춤 시험
-npm run test:api                       # API 전체 흐름 (새 DB 에서 한 번)
+export BR_DEPLOY_INFO='접속 정보 파일 경로'
+npm run stage
+python tools/deploy.py config    # 처음 한 번: config.php 생성, 설치 키는 .env.deploy 에 저장
+python tools/deploy.py upload    # 바뀐 파일만 올리고 되받아 비교
+```
+
+## 개발과 시험
+
+`tests/`는 코드를 고친 뒤 기능이 그대로 동작하는지 확인하는 자동 시험입니다. 서버에는 올리지 않습니다.
+
+| 파일 | 확인하는 것 |
+|---|---|
+| `verses.test.mjs` | 세 역본의 절 맞춤, 절 번호 표기 |
+| `api.test.mjs` | 설치부터 가입, 읽음 표시, 통독 일정, 관리자까지의 서버 기능 |
+| `migrate.test.sh` | 첫 버전의 DB가 새 구조로 올라가는지 |
+| `env.sh` | 시험용 DB와 PHP 서버 켜고 끄기 (Windows XAMPP, Git Bash) |
+
+```bash
+npm test                               # 절 맞춤 시험 (서버 불필요)
+npm run stage
+bash tests/env.sh start <작업폴더>     # 임시 MariaDB(3307, 새 DB) + PHP(8090)
+npm run test:api                       # 새 DB 에서 한 번
 bash tests/env.sh stop <작업폴더>
 ```
 
-화면을 고치며 볼 때는 시험 서버를 띄운 채 `npm run dev`.
+화면을 고치며 볼 때는 시험 서버를 켠 채 `npm run dev`를 실행합니다.
 
-## 설치 (서버)
+## 데이터와 규칙
 
-1. `build/br/` 의 내용을 웹 폴더 `br/` 에 올린다.
-2. `br/api/config.sample.php` 를 `config.php` 로 복사해 DB 정보와 `setup_key`(임의의 긴 값)를 넣는다.
-3. `https://주소/br/install/` 에서 설치 키를 입력하고 첫 관리자를 만든다.
-4. `br/data/` 아래 파일이 웹에서 직접 열리지 않는지(403) 확인한다.
-
-업데이트는 파일을 덮어쓴 뒤 필요하면 `install/` 에서 "업데이트 실행".
-
-### cafe24 로 올리기
-
-```bash
-export BR_DEPLOY_INFO='접속 정보 파일 경로'   # "이름 : 값" 줄, 저장소 밖에 둔다
-npm run stage
-python tools/deploy.py config                 # 처음 한 번: config.php 생성, 설치 키는 .env.deploy
-python tools/deploy.py upload                 # 바뀐 파일만 올리고 되받아 비교
-```
-
-## 읽음 표시·일정 규칙
-
-- 읽음 표시는 회원마다 성경 한 권(`br_marks`: 책·장·회차·절 범위). 어느 통독·화면에서 체크하거나 해제해도 같은 표시가 보인다.
-- 회차: 한 통독표 안에서 같은 부분을 두 번째 읽는 항목(맥체인의 신약·시편 등)은 2회차로 따로 표시한다.
-- 일차는 "읽는 요일"의 순번이다. 쉬는 요일을 두면 기간을 유지하고 분량을 다시 나누거나(`fit`), 분량을 유지하고 기간을 늘린다(`keep`).
-- 처음부터 다시 읽기(내 진도): 기간과 장 수를 `br_cycles` 에 기록하고 표시는 지우지 않고 보관한다(`br_marks.cycle`). 달력·연속일은 계속 이어지고, 1,189장을 다 읽은 기록만 N독으로 센다.
-- 형광펜(5색)은 절 단위, 묵상 메모는 여러 절에 500자까지. 둘 다 본인만 본다.
-
-## 통독표
-
-| 통독표 | 만드는 곳 |
-|---|---|
-| 성경 순서 1년·2년, 90일, 구약·신약 함께, 신약 90일·260일 | 설치할 때 절 수로 고르게 분배 (`server/api/lib/plans.php`) |
-| 호너 시스템 | 열 목록에서 그때그때 계산 |
-| 맥체인, 역사순 | `server/api/lib/*.csv` ← `tools/build_plans.py` (빠짐·겹침 검사) |
-| 직접 만들기 / 관리자 CSV | 화면에서 |
-
-- 맥체인 표는 1842년 R. M. M'Cheyne 의 성경읽기표(저작권 만료)이며, 공개 자료 [scottdc92/christian_json](https://github.com/scottdc92/christian_json) 을 받아 모든 절이 구약 1번, 신약·시편 2번인지 검사해 만들었다.
-- 역사순 표는 이 프로젝트에서 장 단위로 직접 편성했다. 배열은 `tools/build_plans.py` 의 `CHRONO`.
-
-## 본문 저작권
-
-개역개정(대한성서공회), 쉬운성경(아가페), NIV(Biblica)는 저작권이 있는 역본이다.
-본문 파일은 저장소에 올리지 않으며, 프로그램은 로그인한 회원에게만 본문을 보여 준다.
+- 읽음 표시(`br_marks`)는 회원·책·장·회차·절 범위입니다. 회차는 한 통독표에서 같은 부분을 다시 읽는 경우(맥체인의 신약·시편 등)를 구분합니다.
+- "처음부터 다시 읽기"는 표시를 지우지 않고 보관하며(`br_cycles`), 1,189장을 모두 읽은 기록만 N독으로 셉니다.
+- 일차는 읽는 요일의 순번입니다.
+- 맥체인 표는 R. M. M'Cheyne(1842)의 성경읽기표이며, 공개 자료 [scottdc92/christian_json](https://github.com/scottdc92/christian_json)을 받아 모든 절이 구약 1번, 신약·시편 2번인지 검사해 만들었습니다.
+- 역사순 표는 이 프로젝트에서 장 단위로 편성했습니다(`tools/build_plans.py`의 `CHRONO`).
