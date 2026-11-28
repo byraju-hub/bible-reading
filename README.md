@@ -6,6 +6,8 @@
 > **성경 본문은 포함되어 있지 않습니다.** 개역개정(대한성서공회), 쉬운성경(아가페), NIV(Biblica)는
 > 저작권이 있는 역본입니다. 사용 권한을 확보한 본문을 직접 준비해야 하며, 공개 범위도 각 저작권자의 조건을 따라야 합니다.
 
+소개 페이지: https://byraju-hub.github.io/bible-reading/
+
 ## 기능
 
 **읽기**
@@ -42,7 +44,7 @@ public/    그대로 복사되는 파일 (서비스 워커, 아이콘, .htaccess
 server/    PHP API, 설치 화면, 본문 폴더(data/)
 tools/     본문 변환, 통독표 생성, 빌드 묶기, 업로드
 tests/     자동 시험
-docs/      처음 계획서
+docs/      소개 페이지(GitHub Pages), 처음 계획서
 ```
 
 ## 준비
@@ -122,6 +124,14 @@ bash tests/env.sh stop <작업폴더>
 ```
 
 화면을 고치며 볼 때는 시험 서버를 켠 채 `npm run dev`를 실행합니다.
+
+## 소개 페이지
+
+`docs/`가 GitHub Pages(main 브랜치의 `/docs`)로 공개됩니다. 빌드 과정 없이 그대로 올라갑니다.
+
+- 통독표 그림 자료는 서버 코드로 만듭니다: `php -d extension=mbstring tools/build_site_data.php`
+- 체험 본문은 저작권이 만료된 개역한글(1961)과 KJV 시편 23편입니다.
+- 화면 캡처의 이름과 기록은 가상의 예시입니다.
 
 ## 데이터와 규칙
 
