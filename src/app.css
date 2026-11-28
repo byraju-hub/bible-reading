@@ -118,6 +118,8 @@ button:disabled { opacity: 0.45; cursor: default; }
 
 /* 오늘 */
 .greet { margin: 4px 0 16px; }
+/* 응원 문구는 화면 폭에 맞춰 글자를 줄여 한 줄로 */
+.greet .cheer { display: block; white-space: nowrap; font-size: min(24px, calc((100vw - 40px) / 22.5)); }
 .notice { display: flex; gap: 8px; padding: 10px 14px; border-radius: 10px; background: var(--gold-soft); color: var(--gold-ink); font-size: 13px; margin-bottom: 16px; }
 .readings { list-style: none; padding: 0; margin: 8px 0 16px; }
 .readings li { border-bottom: 1px solid var(--line2); }
