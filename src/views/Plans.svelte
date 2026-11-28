@@ -85,6 +85,9 @@
         </div>
         <div class="bar"><i style="width:{e.percent}%"></i></div>
         <p class="facts">{weekdayText(e.weekdays)} · 모두 {e.days}일</p>
+        {#if e.group}
+          <p class="together"><span>참여 <b>{e.group.members}</b>명</span><span>평균 진도 <b>{e.group.average}</b>%</span></p>
+        {/if}
         <p class="actions">
           <a href="#/plan/{e.plan_id}?e={e.id}">일정</a>
           {#if !e.group_id}
@@ -114,7 +117,8 @@
       <article class="card plan group">
         <div class="spread"><h3>{g.name}</h3><span class="chip gold">공동 통독</span></div>
         {#if g.description}<p>{g.description}</p>{/if}
-        <p class="facts">{g.plan_name} · {weekdayText(g.weekdays)} · {shortDate(g.start_date)}요일 시작 · {g.members}명 참여</p>
+        <p class="facts">{g.plan_name} · {weekdayText(g.weekdays)} · {shortDate(g.start_date)}요일 시작 </p>
+        <p class="together"><span>참여 <b>{g.members}</b>명</span><span>평균 진도 <b>{g.average}</b>%</span></p>
         {#if g.enrollment_id}
           <p class="actions"><a href="#/plan/{g.plan_id}?e={g.enrollment_id}">참여 중 · 일정 보기</a></p>
         {:else}

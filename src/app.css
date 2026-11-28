@@ -318,6 +318,11 @@ button:disabled { opacity: 0.45; cursor: default; }
   .progress-cols { grid-template-columns: minmax(0, 1fr) 300px; align-items: start; }
 }
 
+/* 공동 통독 현황(회원) */
+.together { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 4px 0 0; font-size: 12.5px; color: var(--gold-ink); }
+.plan p.together { margin: 0 0 10px; color: var(--gold-ink); }
+.together b { font-weight: 700; }
+
 /* 통독 기록 */
 .cycles h2 { margin-bottom: 6px; }
 .cycle { display: grid; grid-template-columns: 72px 1fr; gap: 0 8px; padding: 9px 0; border-bottom: 1px solid var(--line2); font-size: 13px; }

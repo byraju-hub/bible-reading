@@ -30,14 +30,18 @@ function covers(array $ranges, $a, $z)
 function user_marks($userId, $fresh = false)
 {
     static $cache = [];
-    if ($fresh || !isset($cache[$userId])) {
-        $out = [];
-        foreach (q('SELECT book, chapter, round, v_from, v_to FROM br_marks WHERE user_id=? AND cycle=0', [$userId]) as $r) {
-            $out["{$r['book']}-{$r['chapter']}"][(int)$r['round']][] = verse_range($r['book'], $r['chapter'], $r['v_from'], $r['v_to']);
-        }
-        $cache[$userId] = $out;
-    }
+    if ($fresh || !isset($cache[$userId])) $cache[$userId] = load_marks($userId);
     return $cache[$userId];
+}
+
+/** 캐시 없이 읽기: 여러 회원을 차례로 계산할 때 */
+function load_marks($userId)
+{
+    $out = [];
+    foreach (q('SELECT book, chapter, round, v_from, v_to FROM br_marks WHERE user_id=? AND cycle=0', [$userId]) as $r) {
+        $out["{$r['book']}-{$r['chapter']}"][(int)$r['round']][] = verse_range($r['book'], $r['chapter'], $r['v_from'], $r['v_to']);
+    }
+    return $out;
 }
 
 /** 통독 항목 [book, chapter, v_from, v_to, label, 회차] 를 읽었는지 */

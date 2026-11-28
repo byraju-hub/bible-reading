@@ -93,6 +93,45 @@ function enrollment_summary(array $e, array $plan, array $marks)
     ];
 }
 
+/** 공동 통독 참여자의 요약. 보관(처음부터 다시 읽기)한 통독은 완주로 본다. */
+function member_summary(array $e, array $plan, array $marks)
+{
+    $s = enrollment_summary($e, $plan, $marks);
+    if ($e['status'] === 'archived') $s = ['percent' => 100, 'done' => $s['total'], 'behind' => 0] + $s;
+    return $s;
+}
+
+define('BR_STATS_CACHE_FROM', 50);  // 참여자가 이보다 많으면
+define('BR_STATS_CACHE_SEC', 300);  // 평균을 5분 동안 다시 쓴다
+
+/** 회원에게 보여 주는 공동 통독 현황: 인원과 평균 진도만(개인별 자료는 넣지 않는다) */
+function group_stats($groupId)
+{
+    static $memo = [];
+    if (isset($memo[$groupId])) return $memo[$groupId];
+    $list = rows("SELECT * FROM br_enrollments WHERE group_id=? AND status<>'removed'", [$groupId]);
+    $n = count($list);
+    $key = "group_avg_$groupId";
+    if ($n > BR_STATS_CACHE_FROM) {
+        $saved = json_decode(setting($key, ''), true);
+        if ($saved && time() - $saved['at'] < BR_STATS_CACHE_SEC) {
+            return $memo[$groupId] = ['members' => $n, 'average' => $saved['average']];
+        }
+    }
+    $sum = 0;
+    foreach ($list as $e) $sum += member_summary($e, plan_row($e['plan_id']), load_marks($e['user_id']))['percent'];
+    $average = $n ? round($sum / $n, 1) : 0;
+    if ($n > BR_STATS_CACHE_FROM) set_setting($key, json_encode(['at' => time(), 'average' => $average]));
+    return $memo[$groupId] = ['members' => $n, 'average' => $average];
+}
+
+/** 공동 통독이면 요약에 현황을 붙인다 */
+function with_group_stats(array $s)
+{
+    if ($s['group_id']) $s['group'] = group_stats($s['group_id']);
+    return $s;
+}
+
 /** 하루 항목 + 읽음 표시. $items 는 enrollment_items() 결과 */
 function day_items(array $items, array $marks, $day)
 {
