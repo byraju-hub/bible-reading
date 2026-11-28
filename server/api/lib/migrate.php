@@ -12,9 +12,20 @@ function migrate()
         throw $e;
     }
     if ($v < 1 || $v >= BR_SCHEMA) return;
-    // 2: 읽는 요일과 분량 방식, 형광펜, 묵상 메모, 회원별 읽음 표시
+    // 2: 읽는 요일과 분량 방식, 형광펜, 묵상 메모, 회원별 읽음 표시, 통독 기록
+    db()->exec("CREATE TABLE IF NOT EXISTS br_cycles (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  from_date DATE NOT NULL,
+  to_date DATE NOT NULL,
+  chapters SMALLINT UNSIGNED NOT NULL,
+  plans VARCHAR(255) NOT NULL DEFAULT '',
+  created_at DATETIME NOT NULL,
+  INDEX (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     db()->exec("CREATE TABLE IF NOT EXISTS br_marks (
   user_id INT UNSIGNED NOT NULL,
+  cycle INT UNSIGNED NOT NULL DEFAULT 0,
   book TINYINT UNSIGNED NOT NULL,
   chapter SMALLINT UNSIGNED NOT NULL,
   round SMALLINT UNSIGNED NOT NULL DEFAULT 1,
@@ -22,7 +33,7 @@ function migrate()
   v_to SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   version VARCHAR(8) NOT NULL DEFAULT 'krv',
   read_at DATETIME NOT NULL,
-  PRIMARY KEY (user_id, book, chapter, round, v_from),
+  PRIMARY KEY (user_id, cycle, book, chapter, round, v_from),
   INDEX (user_id, read_at),
   INDEX (read_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");

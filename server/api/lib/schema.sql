@@ -85,9 +85,22 @@ CREATE TABLE IF NOT EXISTS br_enrollments (
   INDEX (group_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 읽음 표시: 회원마다 성경 한 권. round = 회차, v_from 0 = 장 전체
+-- 통독 기록(처음부터 다시 읽기)
+CREATE TABLE IF NOT EXISTS br_cycles (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  from_date DATE NOT NULL,
+  to_date DATE NOT NULL,
+  chapters SMALLINT UNSIGNED NOT NULL,
+  plans VARCHAR(255) NOT NULL DEFAULT '',
+  created_at DATETIME NOT NULL,
+  INDEX (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 읽음 표시: 회원마다 성경 한 권. round = 회차, v_from 0 = 장 전체, cycle 0 = 지금 읽는 중
 CREATE TABLE IF NOT EXISTS br_marks (
   user_id INT UNSIGNED NOT NULL,
+  cycle INT UNSIGNED NOT NULL DEFAULT 0,
   book TINYINT UNSIGNED NOT NULL,
   chapter SMALLINT UNSIGNED NOT NULL,
   round SMALLINT UNSIGNED NOT NULL DEFAULT 1,
@@ -95,7 +108,7 @@ CREATE TABLE IF NOT EXISTS br_marks (
   v_to SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   version VARCHAR(8) NOT NULL DEFAULT 'krv',
   read_at DATETIME NOT NULL,
-  PRIMARY KEY (user_id, book, chapter, round, v_from),
+  PRIMARY KEY (user_id, cycle, book, chapter, round, v_from),
   INDEX (user_id, read_at),
   INDEX (read_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

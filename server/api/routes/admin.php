@@ -34,13 +34,13 @@ route('GET', '/admin/stats', function () {
 route('GET', '/admin/users', function () {
     return ['users' => rows("SELECT u.id, u.username, u.name, u.email, u.group_name, u.role, u.status, u.created_at, u.last_login_at,
         (SELECT MAX(read_at) FROM br_marks r WHERE r.user_id=u.id) AS last_read,
-        (SELECT COUNT(DISTINCT book, chapter) FROM br_marks r WHERE r.user_id=u.id) AS chapters
+        (SELECT COUNT(DISTINCT book, chapter) FROM br_marks r WHERE r.user_id=u.id AND r.cycle=0) AS chapters
         FROM br_users u ORDER BY FIELD(u.status,'pending','active','blocked'), u.name, u.id")];
 }, 'admin');
 
 route('GET', '/admin/user', function () {
     $u = admin_target(int_get('id'));
-    return ['user' => public_user($u) + ['status' => $u['status']], 'stats' => user_stats($u['id']), 'enrollments' => member_progress($u['id'])];
+    return ['user' => public_user($u) + ['status' => $u['status']], 'stats' => user_stats($u['id']), 'enrollments' => member_progress($u['id']), 'cycles' => user_cycles($u['id'])];
 }, 'admin');
 
 route('POST', '/admin/user', function () {
@@ -69,6 +69,7 @@ route('POST', '/admin/user', function () {
         if ($self) throw new ApiError('자기 계정은 지울 수 없습니다.', 422);
         db()->beginTransaction();
         q('DELETE FROM br_marks WHERE user_id=?', [$u['id']]);
+        q('DELETE FROM br_cycles WHERE user_id=?', [$u['id']]);
         if (val("SHOW TABLES LIKE 'br\\_reads\\_v1'")) q('DELETE FROM br_reads_v1 WHERE user_id=?', [$u['id']]);
         q('DELETE FROM br_highlights WHERE user_id=?', [$u['id']]);
         q('DELETE FROM br_notes WHERE user_id=?', [$u['id']]);
@@ -100,7 +101,9 @@ route('GET', '/admin/group', function () {
         $s = enrollment_summary($e, $plan, user_marks($e['user_id']));
         $last = val('SELECT MAX(read_at) FROM br_marks WHERE user_id=?', [$e['user_id']]);
         $dates = array_column(rows('SELECT DISTINCT DATE(read_at) AS d FROM br_marks WHERE user_id=? ORDER BY d DESC', [$e['user_id']]), 'd');
-        $members[] = ['user_id' => (int)$e['user_id'], 'name' => $e['name'], 'affiliation' => $e['affiliation'],
+        // 보관한 통독은 완주한 것
+        if ($e['status'] === 'archived') $s = ['percent' => 100, 'done' => $s['total'], 'behind' => 0] + $s;
+        $members[] = ['finished' => in_array($e['status'], ['done', 'archived'], true), 'user_id' => (int)$e['user_id'], 'name' => $e['name'], 'affiliation' => $e['affiliation'],
             'percent' => $s['percent'], 'done' => $s['done'], 'behind' => $s['behind'], 'streak' => streak_from_dates($dates),
             'last_read' => $last, 'idle_days' => $last ? days_between(substr($last, 0, 10), today()) : null];
     }

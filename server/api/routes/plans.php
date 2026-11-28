@@ -12,14 +12,14 @@ function visible_plan($id)
     $p = plan_row($id);
     if (!$p) throw new ApiError('없는 통독표입니다.', 404);
     if ($p['is_public'] || (int)$p['created_by'] === uid() || current_user()['role'] === 'admin'
-        || val("SELECT 1 FROM br_enrollments WHERE user_id=? AND plan_id=? AND status<>'removed' LIMIT 1", [uid(), $id])
+        || val("SELECT 1 FROM br_enrollments WHERE user_id=? AND plan_id=? AND status NOT IN ('removed','archived') LIMIT 1", [uid(), $id])
         || val('SELECT 1 FROM br_groups WHERE plan_id=? AND is_open=1 LIMIT 1', [$id])) return $p;
     throw new ApiError('없는 통독표입니다.', 404);
 }
 function my_enrollment($id)
 {
     $e = row("SELECT e.*, g.name AS group_name FROM br_enrollments e LEFT JOIN br_groups g ON g.id=e.group_id
-              WHERE e.id=? AND e.user_id=? AND e.status<>'removed'", [$id, uid()]);
+              WHERE e.id=? AND e.user_id=? AND e.status NOT IN ('removed','archived')", [$id, uid()]);
     if (!$e) throw new ApiError('없는 통독입니다.', 404);
     return $e;
 }
@@ -28,7 +28,7 @@ route('GET', '/plans', function () {
     $plans = rows('SELECT * FROM br_plans WHERE is_public=1 OR (created_by=? AND slug IS NULL AND is_public=0 AND hidden=0) ORDER BY (slug IS NULL AND is_public=0), sort, id', [uid()]);
     $groups = rows("SELECT g.id, g.name, g.description, g.start_date, g.plan_id, g.weekdays, g.pace, p.name AS plan_name, p.days,
                       (SELECT COUNT(*) FROM br_enrollments e WHERE e.group_id=g.id AND e.status<>'removed') AS members,
-                      (SELECT e.id FROM br_enrollments e WHERE e.group_id=g.id AND e.user_id=? AND e.status<>'removed' LIMIT 1) AS enrollment_id
+                      (SELECT e.id FROM br_enrollments e WHERE e.group_id=g.id AND e.user_id=? AND e.status NOT IN ('removed','archived') LIMIT 1) AS enrollment_id
                     FROM br_groups g JOIN br_plans p ON p.id=g.plan_id WHERE g.is_open=1 ORDER BY g.start_date DESC, g.id DESC", [uid()]);
     $mine = [];
     foreach (user_enrollments(uid()) as $e) {
@@ -99,7 +99,7 @@ route('POST', '/enroll', function () {
         $old = row('SELECT * FROM br_enrollments WHERE user_id=? AND group_id=? ORDER BY id DESC LIMIT 1', [uid(), $gid]);
         if ($old) {
             // 나갔다가 다시 참여하면 읽은 기록을 이어서
-            if ($old['status'] === 'removed') q("UPDATE br_enrollments SET status='active', finished_at=NULL WHERE id=?", [$old['id']]);
+            if (in_array($old['status'], ['removed', 'archived'], true)) q("UPDATE br_enrollments SET status='active', finished_at=NULL WHERE id=?", [$old['id']]);
             sync_statuses(uid());
             return ['id' => (int)$old['id']];
         }

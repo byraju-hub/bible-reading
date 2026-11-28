@@ -52,3 +52,4 @@ export function ago(datetime, today) {
   if (diff === 1) return '어제';
   return shortDate(day).slice(0, -2);
 }
+export const fullDate = (s) => `${s.slice(0, 4)}년 ${monthDay(s)}`;

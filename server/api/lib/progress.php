@@ -172,6 +172,6 @@ function user_stats($userId)
 function user_enrollments($userId)
 {
     return rows("SELECT e.*, g.name AS group_name FROM br_enrollments e LEFT JOIN br_groups g ON g.id = e.group_id
-                 WHERE e.user_id=? AND e.status <> 'removed' ORDER BY FIELD(e.status,'active','paused','done'), e.id DESC", [$userId]);
+                 WHERE e.user_id=? AND e.status NOT IN ('removed','archived') ORDER BY FIELD(e.status,'active','paused','done'), e.id DESC", [$userId]);
 }
 function plan_row($id) { return row('SELECT * FROM br_plans WHERE id=?', [$id]); }
