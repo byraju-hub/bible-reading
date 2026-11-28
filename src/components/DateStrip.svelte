@@ -9,6 +9,10 @@
   const pick = (d) => go(d === today ? '#/' : `#/?date=${d}`, true);
 </script>
 
+<div class="dates-more">
+  <label>날짜 선택 <input type="date" value={date} onchange={(e) => e.target.value && pick(e.target.value)} /></label>
+  {#if date !== today}<button class="linkbtn" onclick={() => pick(today)}>오늘로 돌아가기</button>{/if}
+</div>
 <nav class="dates" aria-label="날짜 고르기">
   <button class="icbtn" aria-label="하루 전" onclick={() => pick(addDays(date, -1))}><Icon name="back" size={20} /></button>
   <div class="dates-list">
@@ -22,7 +26,3 @@
   </div>
   <button class="icbtn" aria-label="하루 뒤" onclick={() => pick(addDays(date, 1))}><Icon name="next" size={20} /></button>
 </nav>
-<div class="dates-more">
-  <label>날짜 선택 <input type="date" value={date} onchange={(e) => e.target.value && pick(e.target.value)} /></label>
-  {#if date !== today}<button class="linkbtn" onclick={() => pick(today)}>오늘로 돌아가기</button>{/if}
-</div>
