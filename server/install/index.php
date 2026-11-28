@@ -3,6 +3,7 @@
 require __DIR__ . '/../api/lib/core.php';
 require __DIR__ . '/../api/lib/plans.php';
 require __DIR__ . '/../api/lib/migrate.php';
+require __DIR__ . '/../api/lib/versions.php';
 
 header('Cache-Control: no-store');
 header('X-Frame-Options: DENY');
@@ -69,10 +70,14 @@ try {
     $error = $e->getMessage();
 }
 
+// 본문: 올린 역본은 66권이 다 있어야 한다
 $missing = [];
-foreach (['krv', 'easy', 'niv'] as $v) {
-    if (count(glob(BR_DATA . "/bible/$v/*.json") ?: []) < 66) $missing[] = $v;
+foreach (br_version_list() as $code => $v) {
+    $n = count(glob(BR_DATA . "/bible/$code/*.json") ?: []);
+    if ($n > 0 && $n < 66) $missing[] = "{$v['name']} ($n/66권)";
 }
+if (!available_versions()) $missing[] = '모든 역본';
+$have = implode(', ', array_column(available_versions(), 'name'));
 $adminExists = $adminExists ?? false;
 function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 ?>
@@ -102,6 +107,7 @@ a{color:#2F5B4D;font-weight:600}
 <?php if ($error): ?><p class="msg err"><?= h($error) ?></p><?php endif; ?>
 <?php if ($message): ?><p class="msg"><?= h($message) ?></p><p><a href="../">성경통독 열기</a></p><?php endif; ?>
 <?php if ($missing): ?><p class="msg warn">본문 파일이 없습니다: <?= h(implode(', ', $missing)) ?> (data/bible/ 에 올려 주세요)</p><?php endif; ?>
+<?php if ($have): ?><p style="font-size:14px">서버에 있는 역본: <?= h($have) ?></p><?php endif; ?>
 <?php if (!$done): ?>
 <form method="post">
   <label for="k">설치 키 (config.php 의 setup_key)</label>

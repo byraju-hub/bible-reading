@@ -2,6 +2,7 @@
   import { post } from '../lib/api.js';
   import { app, prefs, savePrefs, setUser, logout, toast } from '../lib/state.svelte.js';
   import { go } from '../lib/router.svelte.js';
+  import CompareSeg from '../components/CompareSeg.svelte';
 
   let profile = $state({ name: app.user.name, email: app.user.email, group_name: app.user.group_name });
   let pw = $state({ current: '', password: '', password2: '' });
@@ -32,11 +33,7 @@
 <section class="card pad">
   <h2>읽기 설정</h2>
   <p class="label">대조 역본</p>
-  <div class="seg">
-    {#each [['none', '대조 없음'], ['easy', '쉬운성경'], ['niv', 'NIV']] as [v, l]}
-      <button class:on={prefs().compare === v} aria-pressed={prefs().compare === v} onclick={() => savePrefs({ compare: v })}>{l}</button>
-    {/each}
-  </div>
+  <CompareSeg />
   <p class="label">글자 크기</p>
   <div class="seg">
     {#each [[15, '작게'], [17, '보통'], [20, '크게'], [23, '아주 크게']] as [v, l]}

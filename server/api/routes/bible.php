@@ -19,7 +19,7 @@ route('GET', '/bible/chapter', function () {
     $ver = (string)($_GET['ver'] ?? '');
     $book = int_get('book');
     $ch = int_get('ch');
-    if (!in_array($ver, ['krv', 'easy', 'niv'], true) || $book < 1 || $book > 66 || $ch < 1 || $ch > chapter_count($book)) {
+    if (!isset(br_version_list()[$ver]) || $book < 1 || $book > 66 || $ch < 1 || $ch > chapter_count($book)) {
         throw new ApiError('없는 본문입니다.', 404);
     }
     $file = BR_DATA . "/bible/$ver/$book.json";

@@ -42,7 +42,7 @@ function add_attempt($kind, $key)
 route('GET', '/auth/me', function () {
     migrate();
     $u = current_user();
-    return ['user' => $u ? public_user($u) : null, 'site' => site_info(), 'today' => today()];
+    return ['user' => $u ? public_user($u) : null, 'site' => site_info(), 'bible' => bible_info(), 'today' => today()];
 }, 'public');
 
 route('POST', '/auth/login', function () {
@@ -116,7 +116,8 @@ route('POST', '/me/save', function () {
     $p = input('prefs');
     if (is_array($p)) {
         $prefs = json_decode($u['prefs'] ?: '{}', true) ?: [];
-        if (in_array($p['compare'] ?? null, ['none', 'easy', 'niv'], true)) $prefs['compare'] = $p['compare'];
+        $compare = $p['compare'] ?? null;
+        if (is_string($compare) && ($compare === 'none' || isset(br_version_list()[$compare]))) $prefs['compare'] = $compare;
         if (in_array($p['theme'] ?? null, ['system', 'light', 'dark'], true)) $prefs['theme'] = $p['theme'];
         if (isset($p['font']) && is_numeric($p['font'])) $prefs['font'] = max(15, min(24, (int)$p['font']));
         q('UPDATE br_users SET prefs=? WHERE id=?', [json_encode($prefs), $u['id']]);

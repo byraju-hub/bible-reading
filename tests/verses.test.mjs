@@ -48,3 +48,18 @@ test('실제 본문: 모든 장에서 모든 절이 한 번씩만 나온다', { 
   }
   assert.equal(chapters, 1189);
 });
+
+test('함께 배포하는 본문: 개역한글·WEB 1,189장', { skip: !existsSync(new URL('kor61/', dir)) }, () => {
+  let chapters = 0;
+  for (let b = 1; b <= 66; b++) {
+    const [ko, en] = ['kor61', 'web'].map((c) => JSON.parse(readFileSync(new URL(`${c}/${b}.json`, dir), 'utf8')).chapters);
+    assert.deepEqual(Object.keys(ko), Object.keys(en), `${b}`);
+    for (const ch of Object.keys(ko)) {
+      const rows = alignVerses(ko[ch], en[ch]);
+      assert.equal(rows.flatMap((r) => r.base).length, ko[ch].length);
+      assert.equal(rows.flatMap((r) => r.other).length, en[ch].length);
+      chapters++;
+    }
+  }
+  assert.equal(chapters, 1189);
+});

@@ -1,7 +1,8 @@
 import { get, post, setUnauthorized } from './api.js';
 
 const ME_KEY = 'br-me';
-const PREF_DEFAULT = { compare: 'easy', font: 17, theme: 'system' };
+const PREF_DEFAULT = { font: 17, theme: 'system' };
+const BIBLE_DEFAULT = { base: 'kor61', versions: [] };
 
 export const app = $state({
   ready: false,
@@ -10,11 +11,22 @@ export const app = $state({
   site: { site_name: '성경통독', join_mode: 'open', notice: '' },
   today: '',
   books: [],
+  bible: BIBLE_DEFAULT,
   toast: '',
 });
 
+/** 대조로 고를 수 있는 역본(기본 본문 제외) */
+export const compareVersions = () => app.bible.versions.filter((v) => v.code !== app.bible.base);
+export const versionOf = (code) => app.bible.versions.find((v) => v.code === code);
+
 export function prefs() {
-  return { ...PREF_DEFAULT, ...(app.user?.prefs ?? {}) };
+  const p = { ...PREF_DEFAULT, ...(app.user?.prefs ?? {}) };
+  // 고른 적이 없거나 서버에 없는 역본이면 쉬운성경 → WEB → 첫 번째 순으로
+  const list = compareVersions().map((v) => v.code);
+  if (p.compare !== 'none' && !list.includes(p.compare)) {
+    p.compare = ['easy', 'web'].find((c) => list.includes(c)) ?? list[0] ?? 'none';
+  }
+  return p;
 }
 
 export function applyLook() {
@@ -41,7 +53,7 @@ function remember(me) {
 
 export async function setUser(user) {
   app.user = user;
-  remember(user ? { user, site: app.site, today: app.today } : null);
+  remember(user ? { user, site: app.site, bible: app.bible, today: app.today } : null);
   applyLook();
   if (user && !app.books.length) app.books = (await get('/bible/books')).books;
 }
@@ -59,6 +71,7 @@ export async function boot() {
       if (!me) throw e;
     }
     app.site = me.site;
+    app.bible = me.bible ?? BIBLE_DEFAULT;
     app.today = me.today;
     document.title = me.site.site_name;
     await setUser(me.user);

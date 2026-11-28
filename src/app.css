@@ -175,7 +175,9 @@ button:disabled { opacity: 0.45; cursor: default; }
   .text.two .vrow h2, .text.two .vrow h3 { display: block; margin: 0 0 6px; font-size: 13px; }
   .text:not(.two) { max-width: 720px; margin: 0 auto; }
 }
-.rd-head .seg { max-width: 420px; margin: 0 auto; }
+.rd-head .seg { max-width: 520px; margin: 0 auto; }
+.seg.compare button { padding: 0 2px; white-space: nowrap; }
+@media (max-width: 400px) { .seg.compare button { font-size: 12px; letter-spacing: 0; } }
 /* 형광펜: 줄이 바뀌어도 줄마다 칠해진다 */
 .hl-hint { font-family: var(--sans); text-align: center; font-size: 12px; }
 .mark { cursor: pointer; border-radius: 3px; padding: 0.08em 0.1em; -webkit-box-decoration-break: clone; box-decoration-break: clone; -webkit-tap-highlight-color: transparent; }
