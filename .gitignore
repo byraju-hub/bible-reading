@@ -1,0 +1,13 @@
+# 성경 본문(저작권 역본) — 변환 스크립트로 만들고 git 에 올리지 않는다
+public/data/bible/
+source/
+
+# 서버 설정·접속 정보
+public/api/config.php
+.env*
+*.local.*
+
+# 기타
+.DS_Store
+Thumbs.db
+node_modules/
