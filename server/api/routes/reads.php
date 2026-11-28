@@ -22,7 +22,7 @@ route('GET', '/today', function () {
         // 쉬는 날·시작 전에 미리 읽을 다음 일차
         $s['next_day'] = $day < $s['days'] ? $day + 1 : 0;
         $s['items'] = $show ? day_items($items, $marks, $show) : [];
-        $list[] = $s;
+        $list[] = with_group_stats($s);
     }
     return ['today' => today(), 'date' => $date, 'enrollments' => $list, 'stats' => user_stats(uid()), 'notice' => setting('notice', '')];
 });

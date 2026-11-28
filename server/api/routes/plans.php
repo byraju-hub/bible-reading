@@ -27,13 +27,14 @@ function my_enrollment($id)
 route('GET', '/plans', function () {
     $plans = rows('SELECT * FROM br_plans WHERE is_public=1 OR (created_by=? AND slug IS NULL AND is_public=0 AND hidden=0) ORDER BY (slug IS NULL AND is_public=0), sort, id', [uid()]);
     $groups = rows("SELECT g.id, g.name, g.description, g.start_date, g.plan_id, g.weekdays, g.pace, p.name AS plan_name, p.days,
-                      (SELECT COUNT(*) FROM br_enrollments e WHERE e.group_id=g.id AND e.status<>'removed') AS members,
                       (SELECT e.id FROM br_enrollments e WHERE e.group_id=g.id AND e.user_id=? AND e.status NOT IN ('removed','archived') LIMIT 1) AS enrollment_id
                     FROM br_groups g JOIN br_plans p ON p.id=g.plan_id WHERE g.is_open=1 ORDER BY g.start_date DESC, g.id DESC", [uid()]);
     $mine = [];
     foreach (user_enrollments(uid()) as $e) {
-        $mine[] = enrollment_summary($e, plan_row($e['plan_id']), user_marks(uid()));
+        $mine[] = with_group_stats(enrollment_summary($e, plan_row($e['plan_id']), user_marks(uid())));
     }
+    foreach ($groups as &$g) $g += group_stats((int)$g['id']);
+    unset($g);
     return ['plans' => array_map('plan_public', $plans), 'groups' => $groups, 'enrollments' => $mine];
 });
 

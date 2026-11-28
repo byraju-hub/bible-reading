@@ -32,7 +32,8 @@
     }[sort];
     return list.sort(key);
   });
-  const average = $derived(data?.members?.length ? Math.round(data.members.reduce((n, m) => n + m.percent, 0) / data.members.length) : 0);
+  // 회원 화면과 같게 소수 한 자리
+  const average = $derived(data?.members?.length ? Math.round((data.members.reduce((n, m) => n + m.percent, 0) / data.members.length) * 10) / 10 : 0);
   const status = (m) =>
     m.finished ? ['완주', 'ok'] : m.idle_days === null ? ['아직 시작 전', 'wait'] : m.idle_days >= 7 ? [`${m.idle_days}일 멈춤`, 'late'] : m.behind ? [`${m.behind}일 밀림`, 'wait'] : ['일정대로', 'ok'];
 

@@ -124,7 +124,14 @@
         {/if}
       {/if}
       <div class="bar gap" aria-label="진도 {e.percent}%"><i style="width:{e.percent}%"></i></div>
-      <p class="muted small right">{e.percent}%</p>
+      {#if e.group}
+        <div class="spread">
+          <p class="together"><span>함께 읽는 <b>{e.group.members}</b>명</span><span>평균 <b>{e.group.average}</b>%</span></p>
+          <p class="muted small right">나 {e.percent}%</p>
+        </div>
+      {:else}
+        <p class="muted small right">{e.percent}%</p>
+      {/if}
     </section>
   {:else}
     <section class="card pad">

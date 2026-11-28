@@ -183,6 +183,21 @@ await step('공동 통독: 만들기·참여·현황, 일정 변경 불가', asy
   await member.post('/read', { enrollment_id: e, day_no: 1, book: 40, chapter: 1, on: true });
   await member.post('/enroll/update', { id: e, action: 'remove' });
   assert.equal((await member.post('/enroll', { group_id: g })).id, e);
+  // 회원에게는 인원과 평균만
+  const adminE = (await admin.post('/enroll', { group_id: g })).id;
+  const d0 = await admin.get('/admin/group', { id: g });
+  const avg = Math.round((d0.members.reduce((n, m) => n + m.percent, 0) / 2) * 10) / 10;
+  assert.ok(avg > 0);
+  const card = (await member.get('/plans')).groups[0];
+  assert.deepEqual([card.members, card.average], [2, avg]);
+  const mine = (await member.get('/today')).enrollments.find((x) => x.id === e);
+  assert.deepEqual(mine.group, { members: 2, average: avg });
+  assert.deepEqual((await member.get('/plans')).enrollments.find((x) => x.id === e).group, mine.group);
+  assert.ok((await member.get('/today')).enrollments.filter((x) => !x.group_id).every((x) => !x.group));
+  // 참여하지 않은 회원도 인원·평균만 본다(이름은 내려가지 않음)
+  const text = JSON.stringify(await admin.get('/plans'));
+  assert.ok(!text.includes('김은혜') && !text.includes('eunhye'));
+  await admin.post('/enroll/update', { id: adminE, action: 'remove' });
   const d = await admin.get('/admin/group', { id: g });
   assert.equal(d.members.length, 1);
   assert.equal(d.members[0].done, 3); // 마태 1장 + 앞서 읽은 요한복음 3장, 요한삼서(다른 읽기의 표시도 반영)

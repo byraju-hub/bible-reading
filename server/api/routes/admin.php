@@ -98,11 +98,9 @@ route('GET', '/admin/group', function () {
     $list = rows("SELECT e.*, u.name, u.group_name AS affiliation FROM br_enrollments e JOIN br_users u ON u.id=e.user_id
                   WHERE e.group_id=? AND e.status<>'removed' ORDER BY u.group_name, u.name", [$g['id']]);
     foreach ($list as $e) {
-        $s = enrollment_summary($e, $plan, user_marks($e['user_id']));
+        $s = member_summary($e, $plan, load_marks($e['user_id']));
         $last = val('SELECT MAX(read_at) FROM br_marks WHERE user_id=?', [$e['user_id']]);
         $dates = array_column(rows('SELECT DISTINCT DATE(read_at) AS d FROM br_marks WHERE user_id=? ORDER BY d DESC', [$e['user_id']]), 'd');
-        // 보관한 통독은 완주한 것
-        if ($e['status'] === 'archived') $s = ['percent' => 100, 'done' => $s['total'], 'behind' => 0] + $s;
         $members[] = ['finished' => in_array($e['status'], ['done', 'archived'], true), 'user_id' => (int)$e['user_id'], 'name' => $e['name'], 'affiliation' => $e['affiliation'],
             'percent' => $s['percent'], 'done' => $s['done'], 'behind' => $s['behind'], 'streak' => streak_from_dates($dates),
             'last_read' => $last, 'idle_days' => $last ? days_between(substr($last, 0, 10), today()) : null];
