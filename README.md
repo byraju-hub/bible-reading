@@ -37,6 +37,15 @@ bash tests/env.sh stop <작업폴더>
 
 업데이트는 파일을 덮어쓴 뒤 필요하면 `install/` 에서 "업데이트 실행".
 
+### cafe24 로 올리기
+
+```bash
+export BR_DEPLOY_INFO='접속 정보 파일 경로'   # "이름 : 값" 줄, 저장소 밖에 둔다
+npm run stage
+python tools/deploy.py config                 # 처음 한 번: config.php 생성, 설치 키는 .env.deploy
+python tools/deploy.py upload                 # 바뀐 파일만 올리고 되받아 비교
+```
+
 ## 통독표
 
 | 통독표 | 만드는 곳 |
