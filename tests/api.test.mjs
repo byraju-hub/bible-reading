@@ -248,6 +248,10 @@ await step('비밀번호 초기화·정지는 기존 로그인을 끊는다, 자
   await second.get('/today', undefined, 401);
   await member.post('/me/save', { prefs: { compare: 'niv', font: 99 } });
   assert.deepEqual((await member.get('/auth/me')).user.prefs, { compare: 'niv', font: 24 });
+  // 번역은 고른 순서대로 1~3개. 모르는 코드·중복은 빼고, 빈 목록이나 4개는 받지 않는다
+  await member.post('/me/save', { prefs: { versions: ['niv', 'krv', 'niv', 'zzz', 'easy'] } });
+  for (const versions of [[], ['zzz'], ['krv', 'easy', 'niv', 'web']]) await member.post('/me/save', { prefs: { versions } });
+  assert.deepEqual((await member.get('/auth/me')).user.prefs.versions, ['niv', 'krv', 'easy']);
   await admin.post('/admin/user', { id: memberId, action: 'block' });
   await member.get('/today', undefined, 401);
   const meId = (await admin.get('/auth/me')).user.id;

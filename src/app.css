@@ -167,20 +167,31 @@ button:disabled { opacity: 0.45; cursor: default; }
 .vrow .cmp { padding-left: 12px; border-left: 2px solid var(--line); color: var(--ink2); }
 .vrow .cmp p { font-size: calc(var(--verse-size) - 2.5px); line-height: 1.75; }
 .vrow .cmp h3 { display: none; }
-.vrow .cmp.en { font-family: Georgia, 'Times New Roman', serif; word-break: normal; }
+.vrow .cmp.c3 { margin-top: 8px; border-left-color: var(--gold); }
+.vrow .en { font-family: Georgia, 'Times New Roman', serif; word-break: normal; }
 .vrow .cmp.en p { font-size: calc(var(--verse-size) - 2px); }
+/* 세 역본을 좁은 화면에서 쌓을 때는 왼쪽 줄 색으로 구분한다 */
+.text.n3 .colhead { display: flex; gap: 16px; margin-bottom: 12px; font-family: var(--sans); font-size: 12px; font-weight: 600; color: var(--muted); }
+.text.n3 .colhead span:not(.c1) { padding-left: 8px; border-left: 2px solid var(--line); }
+.text.n3 .colhead span.c3 { border-left-color: var(--gold); }
 @media (min-width: 860px) {
-  .text.two .colhead, .text.two .vrow { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; }
-  .text.two .colhead { font-family: var(--sans); font-size: 12px; font-weight: 600; color: var(--muted); padding: 10px 0 8px; border-bottom: 1px solid var(--line); }
-  .text.two .vrow { margin: 0; padding: 12px 0; border-bottom: 1px solid var(--line2); }
-  .text.two .cmp { border-left: 0; padding-left: 0; }
-  .text.two .cmp p { font-size: calc(var(--verse-size) - 1px); line-height: 1.85; }
-  .text.two .vrow h2, .text.two .vrow h3 { display: block; margin: 0 0 6px; font-size: 13px; }
-  .text:not(.two) { max-width: 720px; margin: 0 auto; }
+  .text.n2 .colhead, .text.n2 .vrow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
+  .text.n3 .colhead, .text.n3 .vrow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 24px; }
+  .text:not(.n1) .colhead { margin: 0; padding: 10px 0 8px; font-family: var(--sans); font-size: 12px; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line); }
+  .text:not(.n1) .colhead span { padding-left: 0; border-left: 0; }
+  .text.n3 .colhead span:not(.c1) { padding-left: 0; border-left: 0; }
+  .text:not(.n1) .vrow { margin: 0; padding: 12px 0; border-bottom: 1px solid var(--line2); }
+  .text:not(.n1) .cmp { margin-top: 0; border-left: 0; padding-left: 0; }
+  .text:not(.n1) .cmp p { font-size: calc(var(--verse-size) - 1px); line-height: 1.85; }
+  .text:not(.n1) .vrow h2, .text:not(.n1) .vrow h3 { display: block; margin: 0 0 6px; font-size: 13px; }
+  .text.n1 { max-width: 720px; margin: 0 auto; }
 }
 .rd-head .seg { max-width: 520px; margin: 0 auto; }
-.seg.compare button { padding: 0 2px; white-space: nowrap; }
-@media (max-width: 400px) { .seg.compare button { font-size: 12px; letter-spacing: 0; } }
+.seg.versions button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px; white-space: nowrap; }
+.seg.versions i { width: 18px; height: 18px; border: 1px solid var(--line); border-radius: 50%; font-style: normal; font-size: 11px; font-weight: 700; line-height: 16px; }
+.seg.versions button.on i { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+@media (max-width: 400px) { .seg.versions button { font-size: 12px; letter-spacing: 0; } }
+.versions-hint { margin: 6px 0 10px; text-align: center; font-size: 12px; color: var(--muted); }
 /* 형광펜: 줄이 바뀌어도 줄마다 칠해진다 */
 .hl-hint { font-family: var(--sans); text-align: center; font-size: 12px; }
 .mark { cursor: pointer; border-radius: 3px; padding: 0.08em 0.1em; -webkit-box-decoration-break: clone; box-decoration-break: clone; -webkit-tap-highlight-color: transparent; }

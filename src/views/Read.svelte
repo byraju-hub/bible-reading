@@ -7,16 +7,14 @@
   import { nthReadingDate, monthDay } from '../lib/dates.js';
   import Icon from '../components/Icon.svelte';
   import NoteEditor from '../components/NoteEditor.svelte';
-  import CompareSeg from '../components/CompareSeg.svelte';
+  import VersionSeg from '../components/VersionSeg.svelte';
 
   let { book, chapter, enrollment, day, focus = 0 } = $props();
 
   const meta = $derived(app.books[book - 1]);
   const valid = $derived(meta && chapter >= 1 && chapter <= meta.chapters);
 
-  let base = $state(null);
-  let other = $state([]);
-  let loadedVersion = $state('none');
+  let texts = $state([]); // 고른 순서대로 { code, verses }
   let error = $state('');
   let items = $state([]);
   let summary = $state(null);
@@ -30,7 +28,7 @@
   let notes = $state([]);
   let editing = $state(null); // { verses, note }
 
-  const compare = $derived(prefs().compare);
+  const selected = $derived(prefs().versions.join(','));
   const planItem = $derived(items.find((i) => i.book === book && i.chapter === chapter));
   const inPlan = $derived(enrollment > 0 && !!planItem);
   const done = $derived(inPlan ? planItem.done : freeDone);
@@ -40,9 +38,7 @@
     inPlan ? [...items.slice(position + 1), ...items.slice(0, position)].find((i) => !i.done) : null,
   );
   const range = $derived(planItem && !whole ? [planItem.v_from, planItem.v_to] : [0, 0]);
-  const rows = $derived(
-    base ? alignVerses(inRange(base, ...range), loadedVersion === 'none' ? [] : inRange(other, ...range)) : [],
-  );
+  const rows = $derived(texts.length ? alignVerses(texts.map((t) => inRange(t.verses, ...range))) : []);
 
   const prev = $derived(neighbor(-1));
   const next = $derived(neighbor(1));
@@ -55,16 +51,18 @@
     return b >= 1 && b <= 66 ? [b, c] : null;
   }
 
-  const load = (ver) => get('/bible/chapter', { ver, book, ch: chapter }).then((r) => r.vs);
+  const cache = new Map();
+  function load(ver) {
+    if (!cache.has(ver)) {
+      const p = get('/bible/chapter', { ver, book, ch: chapter }).then((r) => r.vs);
+      p.catch(() => cache.delete(ver));
+      cache.set(ver, p);
+    }
+    return cache.get(ver);
+  }
 
   onMount(async () => {
     if (!valid) return;
-    try {
-      base = await load(app.bible.base);
-    } catch (e) {
-      error = e.message;
-      return;
-    }
     get('/highlights', { book, ch: chapter })
       .then((r) => (marks = Object.fromEntries(r.highlights)))
       .catch(() => {}); // 연결이 없으면 표시 없이 읽는다
@@ -82,18 +80,22 @@
   });
 
   $effect(() => {
-    const ver = compare;
+    const want = selected;
     if (!valid) return;
-    if (ver === 'none') {
-      loadedVersion = 'none';
-      other = [];
-      return;
-    }
-    load(ver).then((vs) => {
-      if (prefs().compare !== ver) return;
-      other = vs;
-      loadedVersion = ver;
-    }).catch((e) => toast(e.message));
+    const codes = want.split(',');
+    Promise.allSettled(codes.map(load)).then((res) => {
+      if (prefs().versions.join(',') !== want) return;
+      const got = codes.flatMap((code, i) => (res[i].status === 'fulfilled' ? [{ code, verses: res[i].value }] : []));
+      const failed = res.find((r) => r.status === 'rejected');
+      if (got.length) {
+        texts = got;
+        error = '';
+        if (failed) toast(failed.reason.message);
+      } else {
+        texts = [];
+        error = failed.reason.message;
+      }
+    });
   });
 
   async function toggle() {
@@ -101,7 +103,7 @@
     try {
       const res = await post('/read', {
         enrollment_id: inPlan ? enrollment : 0, day_no: inPlan ? day : 0, book, chapter,
-        version: compare === 'none' ? app.bible.base : compare, on: !done,
+        version: prefs().versions[0], on: !done,
       });
       freeDone = res.done;
       if (inPlan) {
@@ -116,7 +118,6 @@
     }
   }
 
-  const english = $derived(versionOf(loadedVersion)?.lang === 'en');
   const COLORS = ['노랑', '연두', '하늘', '분홍', '보라'];
   const numbers = (v) => Array.from({ length: v.z - v.a + 1 }, (_, i) => v.a + i);
   const colorOf = (v) => numbers(v).map((n) => marks[n]).find(Boolean) ?? 0;
@@ -148,8 +149,8 @@
   }
 
   /** 이 줄에서 끝나는 메모(마지막 절 아래에 보여 준다) */
-  const notesAt = (v) => notes.filter((n) => { const last = n.verses[n.verses.length - 1]; return last >= v.a && last <= v.z; });
-  const quoteOf = (verses) => (base ?? []).filter((v) => numbers(v).some((n) => verses.includes(n)));
+  const notesAt = (row) => notes.filter((n) => { const last = n.verses[n.verses.length - 1]; return last >= row.a && last <= row.z; });
+  const quoteOf = (verses) => (texts[0]?.verses ?? []).filter((v) => numbers(v).some((n) => verses.includes(n)));
   const writeNote = () => (editing = { verses: [...picked].sort((a, b) => a - b), note: null });
   function saved(list) {
     notes = list;
@@ -199,12 +200,12 @@
         <div class="bar"><i style="width:{(items.filter((i) => i.done).length / items.length) * 100}%"></i></div>
       </div>
     {/if}
-    <CompareSeg />
+    <VersionSeg />
   </div>
 
   {#if error}
     <p class="msg err">{error}</p>
-  {:else if !base}
+  {:else if !texts.length}
     <p class="muted">본문을 불러오는 중…</p>
   {:else}
     {#if planItem?.v_from}
@@ -220,31 +221,30 @@
           onclick={() => pick(v)} onkeydown={(e) => pickKey(e, v)}><sup>{v.n}</sup>{v.t}</span>
       </p>
     {/snippet}
-    <div class="text" class:two={loadedVersion !== 'none'}>
-      {#if loadedVersion !== 'none'}
-        <div class="colhead"><span>{versionOf(app.bible.base)?.name}</span><span>{versionOf(loadedVersion)?.name}</span></div>
+    <div class="text n{texts.length}">
+      {#if texts.length > 1}
+        <div class="colhead">{#each texts as t, i (t.code)}<span class="c{i + 1}">{versionOf(t.code)?.name}</span>{/each}</div>
       {/if}
       {#each rows as row (row.a)}
         <div class="vrow">
-          <div class="base">
-            {#each row.base as v}
-              {#if v.h}<h2>{v.h}</h2>{/if}
-              {@render verse(v)}
-              {#each notesAt(v) as n (n.id)}
-                <button class="memo" onclick={() => (editing = { verses: n.verses, note: n })}>
-                  <b>메모 · {versesText(n.verses)}</b><span>{n.body}</span>
-                </button>
-              {/each}
-            {/each}
-          </div>
-          {#if loadedVersion !== 'none'}
-            <div class="cmp" class:en={english} lang={english ? 'en' : 'ko'}>
-              {#each row.other as v}
-                {#if v.h}<h3>{v.h}</h3>{/if}
+          {#each texts as t, i (t.code)}
+            {@const en = versionOf(t.code)?.lang === 'en'}
+            <div class={i ? `cmp c${i + 1}` : 'base'} class:en lang={en ? 'en' : 'ko'}>
+              {#each row.cols[i] as v}
+                {#if v.h}
+                  {#if i}<h3>{v.h}</h3>{:else}<h2>{v.h}</h2>{/if}
+                {/if}
                 {@render verse(v)}
               {/each}
+              {#if i === 0}
+                {#each notesAt(row) as n (n.id)}
+                  <button class="memo" onclick={() => (editing = { verses: n.verses, note: n })}>
+                    <b>메모 · {versesText(n.verses)}</b><span>{n.body}</span>
+                  </button>
+                {/each}
+              {/if}
             </div>
-          {/if}
+          {/each}
         </div>
       {/each}
     </div>

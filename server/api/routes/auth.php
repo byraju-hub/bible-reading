@@ -118,6 +118,13 @@ route('POST', '/me/save', function () {
         $prefs = json_decode($u['prefs'] ?: '{}', true) ?: [];
         $compare = $p['compare'] ?? null;
         if (is_string($compare) && ($compare === 'none' || isset(br_version_list()[$compare]))) $prefs['compare'] = $compare;
+        // 고른 순서대로 1~3개 (compare 는 예전 설정)
+        if (is_array($p['versions'] ?? null)) {
+            $list = array_values(array_unique(array_filter($p['versions'], function ($c) {
+                return is_string($c) && isset(br_version_list()[$c]);
+            })));
+            if (count($list) >= 1 && count($list) <= 3) $prefs['versions'] = $list;
+        }
         if (in_array($p['theme'] ?? null, ['system', 'light', 'dark'], true)) $prefs['theme'] = $p['theme'];
         if (isset($p['font']) && is_numeric($p['font'])) $prefs['font'] = max(15, min(24, (int)$p['font']));
         q('UPDATE br_users SET prefs=? WHERE id=?', [json_encode($prefs), $u['id']]);

@@ -15,17 +15,27 @@ export const app = $state({
   toast: '',
 });
 
-/** 대조로 고를 수 있는 역본(기본 본문 제외) */
-export const compareVersions = () => app.bible.versions.filter((v) => v.code !== app.bible.base);
+export const MAX_VERSIONS = 3;
 export const versionOf = (code) => app.bible.versions.find((v) => v.code === code);
+
+/** 고른 순서대로 1~3개. 첫 번째가 본문이고 나머지는 대조 */
+function chosenVersions(p) {
+  const have = app.bible.versions.map((v) => v.code);
+  const list = Array.isArray(p.versions)
+    ? p.versions.filter((c, i, all) => have.includes(c) && all.indexOf(c) === i).slice(0, MAX_VERSIONS)
+    : [];
+  if (list.length) return list;
+  // 고른 적이 없으면 예전 설정(대조 하나)을 이어받고, 그것도 없으면 쉬운성경 → WEB → 첫 번째와 대조
+  const base = app.bible.base;
+  if (p.compare === 'none') return [base];
+  const others = have.filter((c) => c !== base);
+  const second = others.includes(p.compare) ? p.compare : ['easy', 'web'].find((c) => others.includes(c)) ?? others[0];
+  return second ? [base, second] : [base];
+}
 
 export function prefs() {
   const p = { ...PREF_DEFAULT, ...(app.user?.prefs ?? {}) };
-  // 고른 적이 없거나 서버에 없는 역본이면 쉬운성경 → WEB → 첫 번째 순으로
-  const list = compareVersions().map((v) => v.code);
-  if (p.compare !== 'none' && !list.includes(p.compare)) {
-    p.compare = ['easy', 'web'].find((c) => list.includes(c)) ?? list[0] ?? 'none';
-  }
+  p.versions = chosenVersions(p);
   return p;
 }
 
@@ -94,12 +104,15 @@ export async function logout() {
   await forget();
 }
 
+let saving = 0;
 export async function savePrefs(change) {
   // 화면은 바로 바꾸고 서버 저장은 뒤따른다
+  const mine = ++saving;
   app.user.prefs = { ...app.user.prefs, ...change };
   applyLook();
   try {
-    await setUser((await post('/me/save', { prefs: change })).user);
+    const { user } = await post('/me/save', { prefs: change });
+    if (mine === saving) await setUser(user); // 연달아 누르면 마지막 응답만 반영
   } catch (e) {
     toast(e.message);
   }
