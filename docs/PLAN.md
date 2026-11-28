@@ -1,7 +1,7 @@
 # 성경통독 프로그램 (bible-reading) — 구조·설계 계획서
 
 - 작성일: 2026-11-28
-- 상태: 설계 단계. 코딩 전.
+- 상태: **1차 개발 완료, 로컬 시험 통과. cafe24 배포 전.** (2026-11-28)
 - 배포 위치: `https://byraju.mycafe24.com/br/` (cafe24 `~/www/br`)
 - DB 접두어: `br_`
 - 저장소: `github.com/byraju-hub/bible-reading` (비공개)
@@ -27,16 +27,16 @@
 
 ## 2. 기술 구성
 
-기존 cafe24 프로젝트(sermon-inventory `/si`, 교적 `/cm`)와 같은 틀을 쓴다. 서버에 Node가 없고 PHP와 MariaDB만 쓸 수 있기 때문이다.
+cafe24 에는 Node 가 없고 PHP 와 MariaDB 만 쓸 수 있어, 화면은 정적 파일로 빌드해 올린다.
 
-| 영역 | 선택 | 이유 |
+| 영역 | 선택 | 비고 |
 |---|---|---|
-| 화면 | 빌드 없는 바닐라 JS(ES 모듈) + 해시 라우팅(`#/read/43/3`) | `/si`와 같은 방식. 빌드 단계가 없어 배포가 단순함 |
-| 서버 | PHP 7.4+ 단일 진입점 `api/index.php` + 라우트 파일 | `/si`의 `core.php`(라우터·PDO·CSRF·세션) 구조를 가져와 씀 |
-| DB | MariaDB(cafe24), 테이블 접두어 `br_` | 회원·통독표·읽음 기록만 저장 |
-| 본문 | 장 단위 JSON 파일 3,567개(1,189장 × 3역본), PHP가 로그인 확인 후 전달 | DB 부하 없이 빠름. 웹 루트에서 직접 열 수 없게 막음(저작권, 8장) |
-| 오프라인 | Service Worker: 앱 껍데기 캐시 + 읽은 장 캐시 | 지하철 등에서도 읽기 가능 |
-| 글꼴 | 본문 Noto Serif KR(명조), 화면 Pretendard | 성경 본문은 명조가 읽기 편함 |
+| 화면 | **Svelte 5 + Vite**, 해시 라우팅(`#/read/43/3`) | SvelteKit 없이 한 장짜리 앱 |
+| 서버 | PHP 7.4+ 단일 진입점 `api/index.php?r=/경로` | rewrite 설정이 필요 없음 |
+| DB | MariaDB(cafe24), 접두어 `br_` | 회원·통독표·읽음 기록 |
+| 본문 | 역본·책 단위 JSON 198개, PHP 가 로그인 확인 후 장 단위로 전달 | `data/` 는 웹에서 직접 열 수 없음 |
+| 오프라인 | Service Worker: 화면과 읽은 장 캐시(읽음 체크는 연결 필요) | |
+| 글꼴 | 본문 Noto Serif KR, 화면 Pretendard | |
 
 ---
 
@@ -63,12 +63,12 @@
 - 책 이름·약어·영문 코드는 `sermon-inventory/api/lib/books.json`, 장별 절 수는 `verse_counts.json`을 가져와 쓴다.
 
 ### 변환 (tools/split_bible.py)
-원본 JSON → `data/bible/{역본}/{책번호}/{장}.json` 으로 나눈다.
+원본 JSON → `server/data/bible/{역본}/{책번호}.json`(안에 장별 목록) 으로 나눈다. 파일 수가 적어 올리기 빠르다.
 ```json
-{ "v": "krv", "b": 19, "c": 23,
-  "vs": [ { "n": "1", "a": 1, "z": 1, "t": "여호와는 나의 목자시니 …", "h": "다윗의 시" } ] }
+{ "v": "krv", "b": 19,
+  "chapters": { "23": [ { "n": "1", "a": 1, "z": 1, "t": "여호와는 나의 목자시니 …", "h": "다윗의 시" } ] } }
 ```
-역본 코드: `krv`(개역개정), `easy`(쉬운성경), `niv`(NIV). 한 장 평균 6~8KB, gzip 후 2~3KB.
+역본 코드: `krv`(개역개정), `easy`(쉬운성경), `niv`(NIV). 전체 17MB.
 원본과 변환 결과는 **git에 올리지 않는다**(`.gitignore`). 저장소에는 변환 스크립트만 둔다.
 
 ---
@@ -90,11 +90,11 @@
 
 ### 분배 방식
 - 자동 생성 통독표는 장 수가 아니라 **절 수로 나눠** 하루 읽는 양을 고르게 한다(시편 117편과 119편이 같은 하루치가 되지 않게). 다만 한 장을 쪼개지는 않는다.
-- 맥체인·역사순처럼 정해진 표는 `plans/*.csv`로 저장소에 두고 설치할 때 DB에 넣는다.
+- 맥체인·역사순처럼 정해진 표는 `server/api/lib/*.csv`로 저장소에 두고 설치할 때 DB에 넣는다(`tools/build_plans.py` 가 빠짐·겹침 검사).
 - CSV 형식: `일차,순번,책번호,시작장,끝장,시작절,끝절,구역이름` (절은 비우면 장 전체)
 
 ### 주의
-- **역사순**: 국내에서 많이 쓰는 특정 저자의 통독표(예: 통성경)는 저작물이므로 그대로 옮기지 않는다. 학계에서 널리 쓰는 연대 배열을 바탕으로 직접 편성하고, 편성 근거를 `plans/chronological.md`에 적는다. 일부 날짜는 장 일부(절 범위)를 읽게 된다.
+- **역사순**: 국내에서 많이 쓰는 특정 저자의 통독표(예: 통성경)는 저작물이므로 그대로 옮기지 않는다. 학계에서 널리 쓰는 연대 배열을 바탕으로 장 단위로 직접 편성했다(`tools/build_plans.py` 의 `CHRONO`).
 - **맥체인**은 원래 1월 1일 시작 기준이다. 아무 날짜에나 시작해도 되도록 "1일차"부터 센다.
 
 참고 자료: [Ligonier 통독표 모음](https://ligonier.org/blog/bible-reading-plans/), [YouVersion M'Cheyne 1년](https://my.bible.com/en/reading-plans/24), [Truth for Life 통독표 고르기](https://blog.truthforlife.org/choosing-a-bible-reading-plan-for-the-new-year), [BibleGateway 통독표](https://beta.biblegateway.com/reading-plans/), 국내 90일 통독 교재(에스라 사역원 「90일 성경일독」).
@@ -185,24 +185,21 @@ br_reads         id, user_id, enrollment_id (0 = 자유 읽기), day_no (0 = 자
 
 ## 8. API
 
-모든 요청은 `/br/api/…`, JSON 응답. 표시가 없으면 로그인 필요.
+`api/index.php?r=/경로`, JSON. GET 과 POST 만 쓰며 POST 는 `X-BR: 1` 머리글이 필요하다(CSRF 방지).
 
 | 메서드 | 경로 | 내용 |
 |---|---|---|
-| GET | `/auth/me` | 로그인 정보·설정 (로그인 안 해도 됨) |
-| POST | `/auth/login` · `/auth/logout` · `/auth/join` | 로그인·로그아웃·가입 |
-| POST | `/auth/password` · PUT `/me/prefs` | 비밀번호 변경, 읽기 설정 저장 |
-| GET | `/bible/books` | 66권 목록(이름·약어·장 수) |
-| GET | `/bible/{ver}/{book}/{ch}` | 한 장 본문. `ver` = krv·easy·niv |
-| GET | `/plans` · `/plans/{id}` | 통독표 목록, 일정 |
-| POST | `/enrollments` | 통독 시작 `{plan_id, start_date}` 또는 `{group_id}` |
-| PATCH | `/enrollments/{id}` | 일시정지·다시 시작·일정 다시 짜기 |
-| GET | `/today` | 진행 중 통독별 오늘 범위와 완료 여부, 밀린 날 |
-| POST·DELETE | `/reads` | 읽음 체크·취소 `{enrollment_id, day_no, book, chapter, version}` |
-| GET | `/progress` | 66권 격자 자료, 달력(날짜별 읽은 장 수), 통계 |
-| GET·POST·PATCH | `/admin/users…` `/admin/groups…` `/admin/plans…` `/admin/settings` | 관리자 전용 |
+| GET | `/auth/me` | 로그인 정보·사이트 설정 (로그인 없이 가능) |
+| POST | `/auth/login` `/auth/logout` `/auth/join` `/auth/password` `/me/save` | |
+| GET | `/bible/books` `/bible/chapter&ver&book&ch` | ver = krv·easy·niv |
+| GET | `/plans` `/plans/show&id` 또는 `&e` | 통독표·공동 통독·내 통독, 일정 |
+| POST | `/plans/custom` `/plans/delete` | 직접 만들기 |
+| POST | `/enroll` `/enroll/update` | 시작, 일시정지·재개·일정 다시 짜기·그만두기 |
+| GET | `/today` `/day&e&d` `/read/state` `/progress` | |
+| POST | `/read` | 읽음 체크·취소 |
+| GET·POST | `/admin/stats` `users` `user` `groups` `group` `plans` `plan` `plan/upload` `settings` | 관리자 전용 |
 
-**본문 보호**: `data/bible/`은 `.htaccess`로 직접 열지 못하게 막고, `/bible/{ver}/{book}/{ch}`가 로그인 확인 후 파일을 읽어 준다. 응답에는 `Cache-Control: private, max-age=604800`을 붙여 같은 장을 다시 받지 않게 한다.
+**본문 보호**: `data/` 는 `.htaccess` 로 막고, `/bible/chapter` 만 로그인 확인 후 읽어 준다(`Cache-Control: private` + ETag).
 
 ---
 
@@ -210,18 +207,13 @@ br_reads         id, user_id, enrollment_id (0 = 자유 읽기), day_no (0 = 자
 
 ```
 bible-reading/
-├─ docs/PLAN.md                 이 계획서
-├─ design/mockup.html           디자인 시안
-├─ public/                      → cafe24 ~/www/br 에 그대로 올림
-│  ├─ index.html  sw.js  manifest.webmanifest  .htaccess
-│  ├─ assets/  app.js  router.js  api.js  views/*.js  style.css  icons/
-│  ├─ api/  index.php  config.sample.php (config.php 는 git 제외)
-│  │     lib/ core.php  books.json  verse_counts.json  schema.sql  plan_gen.php
-│  │     routes/ auth.php  bible.php  plans.php  reads.php  progress.php  admin.php
-│  ├─ install/  index.php       첫 설치: 테이블 만들기, 첫 관리자, 통독표 넣기
-│  └─ data/bible/{krv,easy,niv}/{1..66}/{장}.json   (git 제외, 변환해서 올림)
-├─ plans/  mccheyne.csv  chronological.csv  chronological.md
-└─ tools/  split_bible.py  build_plans.py  deploy.sh
+├─ src/                Svelte 화면 (App.svelte, lib/, views/, views/admin/)
+├─ public/             그대로 복사되는 파일 (sw.js, manifest, 아이콘, .htaccess)
+├─ server/             PHP: api/{index.php, lib/, routes/}, install/, data/(본문, git 제외)
+├─ tools/              split_bible.py, build_plans.py, make_icons.py, stage.mjs
+├─ tests/              verses.test.mjs, api.test.mjs, env.sh
+├─ docs/  design/
+└─ build/br/           npm run stage 결과 → cafe24 ~/www/br
 ```
 
 ---
@@ -238,25 +230,27 @@ bible-reading/
 
 ## 11. 개발 단계
 
-| 단계 | 내용 | 끝났다고 보는 기준 |
+| 단계 | 내용 | 상태 |
 |---|---|---|
-| 0. 준비 | 저장소, 계획서, 디자인 시안 | **이번 작업** |
-| 1. 자료 | `split_bible.py`, 절 맞춤 검사, 통독표 생성기·CSV(맥체인·역사순) | 3역본 1,189장 변환, 통독표 7종 일정이 빠짐없이 1,189장을 덮는지 검사 통과 |
-| 2. 뼈대 | PHP 라우터·DB·설치 화면, 회원가입·로그인 | cafe24 `/br/install/`에서 설치, 로그인 됨 |
-| 3. 읽기 | 성경 목차, 본문 화면, 대조(쉬운성경·NIV), 읽기 설정 | 세 역본 대조가 PC·휴대폰에서 바르게 보임 |
-| 4. 통독 | 통독표 고르기·시작, 오늘 화면, 장 끝 읽음 체크, 밀린 날·일정 다시 짜기 | 한 회원이 1주일치 읽고 진도가 맞게 나옴 |
-| 5. 진도 | 66권 격자, 달력, 연속일 | |
-| 6. 관리자 | 현황, 회원, 공동 통독, 통독표, 설정 | 공동 통독 참여자 진도표 확인 |
-| 7. 마무리 | PWA·오프라인, 어두운 화면, 접근성 점검, 배포 | 아이폰·안드로이드 홈 화면에서 실행 |
+| 0. 준비 | 저장소, 계획서, 디자인 시안 | 완료 |
+| 1. 자료 | 본문 변환, 통독표 생성·검사 | 완료 |
+| 2. 뼈대 | PHP 라우터·DB·설치 화면, 회원가입·로그인 | 완료(로컬) |
+| 3. 읽기 | 목차, 본문, 대조, 읽기 설정 | 완료(로컬) |
+| 4. 통독 | 통독표 시작, 오늘, 읽음 체크, 일정 다시 짜기 | 완료(로컬) |
+| 5. 진도 | 66권 격자, 달력, 연속일 | 완료(로컬) |
+| 6. 관리자 | 현황, 회원, 공동 통독, 통독표, 설정 | 완료(로컬) |
+| 7. 마무리 | PWA·오프라인, 어두운 화면 | 완료(로컬) |
+| 8. 배포 | cafe24 `/br` 업로드·설치, `.htaccess` 차단 확인, 아이폰·안드로이드 확인 | **남음** |
 
 2차 후보: 본문 검색, 형광펜·메모, 하루 읽기 알림, 통독 완주 증서(PDF), 오디오 연결.
 
 ---
 
-## 12. 정해야 할 것 (기본값으로 진행하고, 바꾸려면 말씀해 주세요)
+## 12. 결정 사항과 남은 확인
 
-1. **본문 공개 범위** — 개역개정(대한성서공회), 쉬운성경(아가페), NIV(Biblica)는 모두 저작권이 있는 역본이다. 기본값은 **로그인한 회원만 본문을 볼 수 있게** 하는 것이다. 교회 밖으로 공개하려면 각 출판사 허락이 필요하다.
-2. **가입 방식** — 기본값 "바로 사용". 교인만 받으려면 "관리자 승인".
-3. **공동 통독** — 1차에 넣는 것으로 잡음(관리자가 교회 전체 통독을 열고 진도를 봄).
-4. **역사순 통독표** — 직접 편성(4장 주의). 교회에서 이미 쓰는 표가 있으면 CSV로 받아 넣을 수 있다.
-5. **화면 기술** — `/si`와 같은 바닐라 JS로 잡음. 교적·플래너처럼 Svelte로 하길 원하면 1단계 전에 바꾼다.
+1. 화면 기술: **Svelte + PHP + MariaDB** (2026-11-28 확정).
+2. 본문 공개 범위: 로그인한 회원만. 교회 밖 공개는 출판사 허락 필요.
+3. 가입 방식: 설치 직후 "바로 사용". 관리자 설정에서 "승인 후 사용"·"받지 않음"으로 바꿀 수 있다.
+4. 공동 통독: 1차에 포함.
+5. 역사순 통독표: 직접 편성. 교회에서 쓰는 표가 있으면 관리자 CSV 올리기로 추가.
+6. 배포할 때 확인: 방문 집계 줄(`/stats/t.js`)을 넣을지.

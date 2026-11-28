@@ -1,0 +1,79 @@
+<script>
+  import { post } from '../lib/api.js';
+  import { app, setUser } from '../lib/state.svelte.js';
+  import { go } from '../lib/router.svelte.js';
+  import Icon from '../components/Icon.svelte';
+
+  let { mode } = $props();
+  let form = $state({ username: '', password: '', password2: '', name: '', group_name: '', remember: true });
+  let error = $state('');
+  let busy = $state(false);
+  let pending = $state(false);
+
+  async function submit(e) {
+    e.preventDefault();
+    error = '';
+    if (mode === 'join' && form.password !== form.password2) {
+      error = '비밀번호 확인이 다릅니다.';
+      return;
+    }
+    busy = true;
+    try {
+      const res = await post(mode === 'join' ? '/auth/join' : '/auth/login', form);
+      if (res.pending) pending = true;
+      else {
+        await setUser(res.user);
+        go(mode === 'join' ? '#/plans' : '#/', true);
+      }
+    } catch (err) {
+      error = err.message;
+    } finally {
+      busy = false;
+    }
+  }
+</script>
+
+<main class="auth">
+  <div class="logo"><Icon name="book" size={28} /></div>
+  {#if pending}
+    <h1>가입 신청을 받았어요</h1>
+    <p class="muted">관리자가 승인하면 로그인할 수 있습니다.</p>
+    <a class="btn block" href="#/login" onclick={() => (pending = false)}>로그인 화면으로</a>
+  {:else}
+    <h1>{#if mode === 'join'}회원가입{:else}말씀과 함께하는<br />하루를 시작해요{/if}</h1>
+    <p class="muted">{app.site.site_name} · 로그인하면 읽은 곳이 저장됩니다.</p>
+    {#if mode === 'join' && app.site.join_mode === 'closed'}
+      <p class="msg err">지금은 가입을 받지 않습니다.</p>
+    {:else}
+      <form onsubmit={submit}>
+        {#if mode === 'join'}
+          <label class="inp">이름<input bind:value={form.name} required maxlength="50" autocomplete="name" /></label>
+        {/if}
+        <label class="inp">아이디
+          <input bind:value={form.username} required autocomplete="username" autocapitalize="none" spellcheck="false"
+            placeholder={mode === 'join' ? '영문·숫자 4~20자' : ''} />
+        </label>
+        <label class="inp">비밀번호
+          <input type="password" bind:value={form.password} required minlength={mode === 'join' ? 8 : undefined}
+            autocomplete={mode === 'join' ? 'new-password' : 'current-password'} placeholder={mode === 'join' ? '8자 이상' : ''} />
+        </label>
+        {#if mode === 'join'}
+          <label class="inp">비밀번호 확인<input type="password" bind:value={form.password2} required autocomplete="new-password" /></label>
+          <label class="inp">소속 (선택)<input bind:value={form.group_name} maxlength="50" placeholder="교구·목장" /></label>
+        {:else}
+          <label class="check"><input type="checkbox" bind:checked={form.remember} /> 로그인 유지 (30일)</label>
+        {/if}
+        {#if error}<p class="msg err" role="alert">{error}</p>{/if}
+        <button class="btn block" disabled={busy}>{mode === 'join' ? '가입하기' : '로그인'}</button>
+      </form>
+    {/if}
+    <p class="alt">
+      {#if mode === 'join'}
+        이미 계정이 있나요? <a href="#/login">로그인</a>
+      {:else if app.site.join_mode !== 'closed'}
+        처음이세요? <a href="#/join">회원가입</a>
+      {/if}
+    </p>
+    <p class="alt small">비밀번호를 잊으면 관리자에게 초기화를 요청하세요.</p>
+  {/if}
+</main>

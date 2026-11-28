@@ -1,13 +1,17 @@
-# 성경 본문(저작권 역본) — 변환 스크립트로 만들고 git 에 올리지 않는다
-public/data/bible/
+# 성경 본문(저작권 역본) — tools/split_bible.py 로 만들고 git 에 올리지 않는다
+server/data/bible/
+server/data/sessions/
 source/
 
 # 서버 설정·접속 정보
-public/api/config.php
+server/api/config.php
 .env*
 *.local.*
 
-# 기타
+# 빌드·기타
+node_modules/
+dist/
+build/
 .DS_Store
 Thumbs.db
-node_modules/
+__pycache__/

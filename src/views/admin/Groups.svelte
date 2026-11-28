@@ -1,0 +1,148 @@
+<script>
+  import { onMount } from 'svelte';
+  import { get, post } from '../../lib/api.js';
+  import { app, toast } from '../../lib/state.svelte.js';
+  import { go } from '../../lib/router.svelte.js';
+  import { ago, shortDate } from '../../lib/dates.js';
+
+  let { id } = $props();
+  let data = $state(null);
+  let error = $state('');
+  let form = $state({ name: '', plan_id: 0, start_date: app.today, description: '' });
+  let view = $state('all');
+  let sort = $state('name');
+
+  async function load() {
+    try {
+      data = await get(id ? '/admin/group' : '/admin/groups', id ? { id } : undefined);
+    } catch (e) { error = e.message; }
+  }
+  onMount(load);
+
+  const members = $derived.by(() => {
+    let list = [...(data?.members ?? [])];
+    if (view === 'idle') list = list.filter((m) => m.idle_days === null || m.idle_days >= 7);
+    const key = {
+      name: (a, b) => a.name.localeCompare(b.name, 'ko'),
+      affiliation: (a, b) => a.affiliation.localeCompare(b.affiliation, 'ko') || a.name.localeCompare(b.name, 'ko'),
+      percent: (a, b) => b.percent - a.percent,
+    }[sort];
+    return list.sort(key);
+  });
+  const average = $derived(data?.members?.length ? Math.round(data.members.reduce((n, m) => n + m.percent, 0) / data.members.length) : 0);
+  const status = (m) =>
+    m.idle_days === null ? ['아직 시작 전', 'wait'] : m.idle_days >= 7 ? [`${m.idle_days}일 멈춤`, 'late'] : m.behind ? [`${m.behind}일 밀림`, 'wait'] : ['일정대로', 'ok'];
+
+  async function create(e) {
+    e.preventDefault();
+    try {
+      await post('/admin/group', form);
+      toast('공동 통독을 만들었습니다.');
+      form = { name: '', plan_id: 0, start_date: app.today, description: '' };
+      await load();
+    } catch (err) { toast(err.message); }
+  }
+  async function setOpen(open) {
+    try {
+      await post('/admin/group', { id, name: data.group.name, description: data.group.description, is_open: open });
+      await load();
+    } catch (err) { toast(err.message); }
+  }
+  async function remove() {
+    if (!confirm('공동 통독을 지울까요? 참여자의 통독과 읽은 기록은 개인 통독으로 남습니다.')) return;
+    try {
+      await post('/admin/group', { id, action: 'delete' });
+      go('#/admin/groups');
+    } catch (err) { toast(err.message); }
+  }
+  /** 엑셀에서 열 수 있는 CSV. 수식으로 해석될 수 있는 앞글자는 막는다. */
+  function download() {
+    const cell = (v) => {
+      let s = String(v ?? '');
+      if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+      return `"${s.replaceAll('"', '""')}"`;
+    };
+    const rows = [['이름', '소속', '진도(%)', '읽은 장', '연속(일)', '마지막 읽음', '상태'],
+      ...members.map((m) => [m.name, m.affiliation, m.percent, m.done, m.streak, m.last_read ?? '', status(m)[0]])];
+    const blob = new Blob(['﻿' + rows.map((r) => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${data.group.name}_${app.today}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+</script>
+
+{#if error}
+  <p class="msg err">{error}</p>
+{:else if !data}
+  <p class="muted">불러오는 중…</p>
+{:else if id}
+  <p><a href="#/admin/groups">‹ 공동 통독</a></p>
+  <h2>{data.group.name}</h2>
+  <p class="muted small">
+    {data.group.plan_name} · {shortDate(data.group.start_date)}요일 시작 ·
+    {data.today_day < 1 ? '시작 전' : `오늘 ${Math.min(data.today_day, data.days)}일차`}
+  </p>
+  <div class="kpis">
+    <div class="card kpi"><span>참여</span><b>{data.members.length}명</b></div>
+    <div class="card kpi"><span>오늘 읽은 사람</span><b>{data.members.filter((m) => m.idle_days === 0).length}명</b></div>
+    <div class="card kpi"><span>평균 진도</span><b>{average}%</b></div>
+    <div class="card kpi"><span>7일 이상 멈춤</span><b>{data.members.filter((m) => m.idle_days >= 7).length}명</b></div>
+  </div>
+  <div class="toolbar">
+    <div class="seg">
+      <button class:on={view === 'all'} onclick={() => (view = 'all')}>전체</button>
+      <button class:on={view === 'idle'} onclick={() => (view = 'idle')}>멈춤</button>
+    </div>
+    <select bind:value={sort} aria-label="정렬">
+      <option value="name">이름순</option><option value="affiliation">소속순</option><option value="percent">진도순</option>
+    </select>
+    <button class="btn ghost" onclick={download}>엑셀용 CSV 받기</button>
+  </div>
+  <section class="card tbl-wrap">
+    <table class="tbl">
+      <thead><tr><th>이름</th><th>소속</th><th>진도</th><th class="num">읽은 장</th><th class="num">연속</th><th>마지막 읽음</th><th>상태</th></tr></thead>
+      <tbody>
+        {#each members as m (m.user_id)}
+          <tr>
+            <td>{m.name}</td><td>{m.affiliation}</td>
+            <td><span class="bar"><i style="width:{m.percent}%"></i></span> {m.percent}%</td>
+            <td class="num">{m.done.toLocaleString()}</td><td class="num">{m.streak}일</td>
+            <td>{ago(m.last_read, app.today)}</td><td><span class="pill {status(m)[1]}">{status(m)[0]}</span></td>
+          </tr>
+        {:else}
+          <tr><td colspan="7" class="muted">해당하는 참여자가 없습니다.</td></tr>
+        {/each}
+      </tbody>
+    </table>
+  </section>
+  <p class="actions">
+    <button class="linkbtn" onclick={() => setOpen(!data.group.is_open)}>{data.group.is_open ? '모집 마감' : '다시 모집'}</button>
+    <button class="linkbtn danger" onclick={remove}>지우기</button>
+  </p>
+{:else}
+  {#each data.groups as g (g.id)}
+    <a class="card member link-card" href="#/admin/groups/{g.id}">
+      <span class="spread"><b>{g.name}</b><span class="pill {g.is_open ? 'ok' : 'wait'}">{g.is_open ? '모집 중' : '마감'}</span></span>
+      <span class="desc">{g.plan_name} · {shortDate(g.start_date)} 시작 · {g.members}명</span>
+    </a>
+  {:else}
+    <p class="muted">아직 공동 통독이 없습니다.</p>
+  {/each}
+  <section class="card pad">
+    <h2>새 공동 통독</h2>
+    <form onsubmit={create}>
+      <label class="inp">이름<input bind:value={form.name} required maxlength="60" placeholder="예: 2027 신년 통독" /></label>
+      <label class="inp">통독표
+        <select bind:value={form.plan_id} required>
+          <option value={0} disabled>고르세요</option>
+          {#each data.plans as p}<option value={p.id}>{p.name} ({p.days}일)</option>{/each}
+        </select>
+      </label>
+      <label class="inp">시작일<input type="date" bind:value={form.start_date} required /></label>
+      <label class="inp">안내 (선택)<input bind:value={form.description} maxlength="255" /></label>
+      <button class="btn block" disabled={!form.plan_id}>만들기</button>
+    </form>
+  </section>
+{/if}

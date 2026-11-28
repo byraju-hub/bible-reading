@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+import { alignVerses, inRange } from '../src/lib/verses.js';
+
+const v = (a, z = a) => ({ a, z, n: a === z ? `${a}` : `${a}-${z}`, t: 't' });
+
+test('같은 절은 같은 줄', () => {
+  const rows = alignVerses([v(1), v(2)], [v(1), v(2)]);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[1].other[0].a, 2);
+});
+
+test('합쳐진 절은 한 줄에 묶는다', () => {
+  const rows = alignVerses([v(17), v(18, 19), v(20)], [v(17), v(18), v(19), v(20)]);
+  assert.deepEqual(rows.map((r) => [r.base.length, r.other.length]), [[1, 1], [1, 2], [1, 1]]);
+});
+
+test('한쪽에 없는 절은 빈칸', () => {
+  const rows = alignVerses([v(1), v(2), v(3)], [v(1), v(3)]);
+  assert.deepEqual(rows.map((r) => r.other.length), [1, 0, 1]);
+});
+
+test('절 범위', () => {
+  assert.deepEqual(inRange([v(1), v(2, 3), v(4)], 3, 4).map((x) => x.a), [2, 4]);
+  assert.equal(inRange([v(1), v(2)], 0, 0).length, 2);
+});
+
+const dir = new URL('../server/data/bible/', import.meta.url);
+test('실제 본문: 모든 장에서 모든 절이 한 번씩만 나온다', { skip: !existsSync(dir) }, () => {
+  let chapters = 0;
+  for (let b = 1; b <= 66; b++) {
+    const [krv, easy, niv] = ['krv', 'easy', 'niv'].map((c) => JSON.parse(readFileSync(new URL(`${c}/${b}.json`, dir), 'utf8')).chapters);
+    for (const ch of Object.keys(krv)) {
+      for (const other of [easy[ch], niv[ch]]) {
+        const rows = alignVerses(krv[ch], other);
+        assert.equal(rows.flatMap((r) => r.base).length, krv[ch].length, `${b}:${ch}`);
+        assert.equal(rows.flatMap((r) => r.other).length, other.length, `${b}:${ch}`);
+        for (let i = 1; i < rows.length; i++) assert.ok(rows[i].a > rows[i - 1].z, `겹친 줄 ${b}:${ch}`);
+      }
+      chapters++;
+    }
+  }
+  assert.equal(chapters, 1189);
+});

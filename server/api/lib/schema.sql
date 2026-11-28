@@ -1,0 +1,98 @@
+-- br 성경통독 · MariaDB 10.3+ / MySQL 5.7+. 설치 화면(/br/install/)이 실행한다.
+-- 문장은 세미콜론+줄바꿈으로 나눈다.
+
+CREATE TABLE IF NOT EXISTS br_users (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  username VARCHAR(50) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  name VARCHAR(50) NOT NULL,
+  email VARCHAR(100) NOT NULL DEFAULT '',
+  group_name VARCHAR(50) NOT NULL DEFAULT '',
+  role VARCHAR(10) NOT NULL DEFAULT 'member',
+  status VARCHAR(10) NOT NULL DEFAULT 'active',
+  prefs TEXT NULL,
+  session_epoch INT NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL,
+  last_login_at DATETIME NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS br_settings (
+  k VARCHAR(64) PRIMARY KEY,
+  v TEXT NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS br_attempts (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  kind VARCHAR(10) NOT NULL,
+  k VARCHAR(100) NOT NULL,
+  at DATETIME NOT NULL,
+  INDEX (kind, k, at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS br_plans (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  slug VARCHAR(30) NULL UNIQUE,
+  name VARCHAR(60) NOT NULL,
+  description VARCHAR(255) NOT NULL DEFAULT '',
+  kind VARCHAR(10) NOT NULL DEFAULT 'fixed',
+  days SMALLINT UNSIGNED NOT NULL,
+  is_public TINYINT NOT NULL DEFAULT 0,
+  hidden TINYINT NOT NULL DEFAULT 0,
+  sort INT NOT NULL DEFAULT 0,
+  created_by INT UNSIGNED NULL,
+  created_at DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS br_plan_items (
+  plan_id INT UNSIGNED NOT NULL,
+  day_no SMALLINT UNSIGNED NOT NULL,
+  seq SMALLINT UNSIGNED NOT NULL,
+  book TINYINT UNSIGNED NOT NULL,
+  chapter SMALLINT UNSIGNED NOT NULL,
+  v_from SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  v_to SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  label VARCHAR(30) NOT NULL DEFAULT '',
+  PRIMARY KEY (plan_id, day_no, seq)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS br_groups (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(60) NOT NULL,
+  plan_id INT UNSIGNED NOT NULL,
+  start_date DATE NOT NULL,
+  description VARCHAR(255) NOT NULL DEFAULT '',
+  is_open TINYINT NOT NULL DEFAULT 1,
+  created_by INT UNSIGNED NOT NULL,
+  created_at DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS br_enrollments (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  plan_id INT UNSIGNED NOT NULL,
+  group_id INT UNSIGNED NULL,
+  start_date DATE NOT NULL,
+  day_offset INT NOT NULL DEFAULT 0,
+  status VARCHAR(10) NOT NULL DEFAULT 'active',
+  paused_at DATE NULL,
+  created_at DATETIME NOT NULL,
+  finished_at DATETIME NULL,
+  INDEX (user_id, status),
+  INDEX (group_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS br_reads (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  enrollment_id INT UNSIGNED NOT NULL DEFAULT 0,
+  day_no SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  book TINYINT UNSIGNED NOT NULL,
+  chapter SMALLINT UNSIGNED NOT NULL,
+  version VARCHAR(8) NOT NULL DEFAULT 'krv',
+  read_at DATETIME NOT NULL,
+  UNIQUE KEY uq_read (user_id, enrollment_id, day_no, book, chapter),
+  INDEX (user_id, read_at),
+  INDEX (user_id, book, chapter),
+  INDEX (enrollment_id),
+  INDEX (read_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
