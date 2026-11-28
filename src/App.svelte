@@ -42,7 +42,7 @@
   <Auth mode={page === 'join' ? 'join' : 'login'} />
 {:else}
   <header class="top">
-    <a class="brand" href="#/">{app.site.site_name}</a>
+    <a class="brand" href="#/"><img src="icon.svg" alt="" width="28" height="28" /><span>{app.site.site_name}</span></a>
     <nav class="topnav" aria-label="주 메뉴">
       {#each TABS as t}
         <a href="#/{t.page}" aria-current={activeTab === t.page ? 'page' : undefined}><Icon name={t.icon} size={18} />{t.label}</a>
