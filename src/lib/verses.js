@@ -1,20 +1,20 @@
-// 절 번호(a~z) 기준으로 두 역본을 같은 줄에 맞춘다.
+// 절 번호(a~z) 기준으로 여러 역본을 같은 줄에 맞춘다.
 // 한쪽이 "18-19"처럼 합쳐져 있으면 다른 쪽의 18, 19절을 한 줄에 묶는다.
 
-export function alignVerses(base, other = []) {
-  const items = [
-    ...base.map((v) => ({ side: 'base', v })),
-    ...other.map((v) => ({ side: 'other', v })),
-  ].sort((x, y) => x.v.a - y.v.a || x.v.z - y.v.z);
+/** lists: 역본별 절 목록. 결과 줄의 cols[i] 가 lists[i] 의 절들 */
+export function alignVerses(lists) {
+  const items = lists
+    .flatMap((list, col) => list.map((v) => ({ col, v })))
+    .sort((x, y) => x.v.a - y.v.a || x.v.z - y.v.z);
   const rows = [];
-  for (const { side, v } of items) {
+  for (const { col, v } of items) {
     let row = rows[rows.length - 1];
     if (!row || v.a > row.z) {
-      row = { a: v.a, z: v.z, base: [], other: [] };
+      row = { a: v.a, z: v.z, cols: lists.map(() => []) };
       rows.push(row);
     }
     row.z = Math.max(row.z, v.z);
-    row[side].push(v);
+    row.cols[col].push(v);
   }
   return rows;
 }
