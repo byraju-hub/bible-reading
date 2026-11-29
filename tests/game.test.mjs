@@ -192,12 +192,18 @@ await step('함께: 참여자, 주간 목표, 소식, 숨기기', async () => {
   assert.ok(t.feed.some((f) => f.type === 'gift' && f.to === '이하준'));
   assert.ok(t.feed.some((f) => f.type === 'streak' && f.days === 7));
   assert.ok(t.feed.some((f) => f.type === 'idle' && f.name === '이하준' && f.days === 3));
+  const [ma, mb] = t.members;
+  assert.deepEqual([ma.state, ma.streak, mb.state, mb.streak], ['done', 7, 'wait', 0]);
+  assert.ok(ma.percent > mb.percent);
   assert.equal((await c.get('/game/together')).group, null);
+  // 참여하지 않은 공동 통독은 번호를 넣어도 보이지 않는다
+  assert.deepEqual((await c.get('/game/together', { g: gid })), { groups: [], group: null });
   await admin.post('/admin/group', { id: gid, name: '겨울 통독', is_open: true, week_goal: 200 });
   await b.post('/me/save', { prefs: { public: false } });
   const hidden = await a.get('/game/together');
   assert.equal(hidden.goal, 200);
-  assert.equal(hidden.members.find((m) => m.id === bid).state, '');
+  const off = hidden.members.find((m) => m.id === bid);
+  assert.deepEqual([off.state, off.percent, off.streak], ['', null, null]);
   assert.ok(!hidden.feed.some((f) => f.name === '이하준' || f.to === '이하준'));
 });
 

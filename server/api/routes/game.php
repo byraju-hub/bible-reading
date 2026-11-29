@@ -137,8 +137,15 @@ route('GET', '/game/together', function () {
         if (!$s['rest_today'] && isset($s['today_day']) && $s['today_day'] >= 1) {
             foreach (day_items(enrollment_items($e, $plan), load_marks($id), $s['today_day']) as $i) $todayLeft += $i['done'] ? 0 : 1;
         }
-        $state = !$open ? '' : ($s['behind'] ? 'behind' : ($todayLeft ? 'wait' : 'done'));
-        $members[$id] = ['id' => $id, 'name' => $e['name'], 'me' => $id === $me, 'state' => $state, 'behind' => $open ? $s['behind'] : 0];
+        if (!$open) $state = '';
+        elseif (in_array($e['status'], ['done', 'archived'], true)) $state = 'finish';
+        elseif ($s['today_day'] < 1) $state = 'before';
+        elseif ($s['behind']) $state = 'behind';
+        elseif ($s['rest_today']) $state = 'rest';
+        else $state = $todayLeft ? 'wait' : 'done';
+        // 보이지 않기로 한 회원은 이름만
+        $members[$id] = ['id' => $id, 'name' => $e['name'], 'me' => $id === $me, 'state' => $state, 'behind' => $open ? $s['behind'] : 0,
+            'percent' => $open ? $s['percent'] : null, 'streak' => $open ? user_streak($id) : null];
         if (!$open) continue;
         $names[$id] = $e['name'];
         if ($e['finished_at'] && $e['finished_at'] >= $since) {

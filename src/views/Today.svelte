@@ -126,7 +126,7 @@
       <div class="bar gap" aria-label="진도 {e.percent}%"><i style="width:{e.percent}%"></i></div>
       {#if e.group}
         <div class="spread">
-          <p class="together"><span>함께 읽는 <b>{e.group.members}</b>명</span><span>평균 <b>{e.group.average}</b>%</span></p>
+          <p class="together"><span>함께 읽는 <b>{e.group.members}</b>명</span><span>평균 <b>{e.group.average}</b>%</span><a href="#/group/{e.group_id}">참여자 보기</a></p>
           <p class="muted small right">나 {e.percent}%</p>
         </div>
       {:else}

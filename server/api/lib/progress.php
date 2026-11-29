@@ -104,7 +104,7 @@ function member_summary(array $e, array $plan, array $marks)
 define('BR_STATS_CACHE_FROM', 50);  // 참여자가 이보다 많으면
 define('BR_STATS_CACHE_SEC', 300);  // 평균을 5분 동안 다시 쓴다
 
-/** 회원에게 보여 주는 공동 통독 현황: 인원과 평균 진도만(개인별 자료는 넣지 않는다) */
+/** 통독 목록에 붙이는 공동 통독 요약: 인원과 평균 진도(참여자별 현황은 /game/together) */
 function group_stats($groupId)
 {
     static $memo = [];

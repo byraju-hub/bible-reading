@@ -90,6 +90,9 @@
         {/if}
         <p class="actions">
           <a href="#/plan/{e.plan_id}?e={e.id}">일정</a>
+          {#if e.group_id}
+            <a href="#/group/{e.group_id}">참여자 현황</a>
+          {/if}
           {#if !e.group_id}
             {#if e.status === 'paused'}
               <button class="linkbtn" disabled={busy} onclick={() => change(e, 'resume')}>다시 시작</button>
@@ -120,7 +123,7 @@
         <p class="facts">{g.plan_name} · {weekdayText(g.weekdays)} · {shortDate(g.start_date)}요일 시작 </p>
         <p class="together"><span>참여 <b>{g.members}</b>명</span><span>평균 진도 <b>{g.average}</b>%</span></p>
         {#if g.enrollment_id}
-          <p class="actions"><a href="#/plan/{g.plan_id}?e={g.enrollment_id}">참여 중 · 일정 보기</a></p>
+          <p class="actions"><a href="#/plan/{g.plan_id}?e={g.enrollment_id}">참여 중 · 일정 보기</a><a href="#/group/{g.id}">참여자 현황</a></p>
         {:else}
           <button class="btn block" disabled={busy} onclick={() => join(g)}>함께 읽기</button>
         {/if}

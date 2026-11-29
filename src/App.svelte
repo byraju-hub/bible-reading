@@ -13,6 +13,7 @@
   import PlanDetail from './views/PlanDetail.svelte';
   import Progress from './views/Progress.svelte';
   import Me from './views/Me.svelte';
+  import Group from './views/Group.svelte';
   import Notes from './views/Notes.svelte';
   import Admin from './views/Admin.svelte';
   import Path from './views/game/Path.svelte';
@@ -38,8 +39,8 @@
       { page: 'plans', label: '통독표', icon: 'list' },
       { page: 'progress', label: '내 진도', icon: 'chart' },
     ]);
-  const SAME = { read: 'bible', plan: 'plans', notes: 'progress' };
-  const SAME_CHARACTER = { read: 'bible', gift: 'basket', streak: '', plans: '', plan: '', progress: '', notes: '' };
+  const SAME = { read: 'bible', plan: 'plans', group: 'plans', notes: 'progress' };
+  const SAME_CHARACTER = { read: 'bible', gift: 'basket', group: 'together', streak: '', plans: '', plan: '', progress: '', notes: '' };
   const activeTab = $derived((character ? SAME_CHARACTER : SAME)[page] ?? page);
   // 화면을 옮길 때마다 머리의 연속일·열매 수를 새로 읽는다
   $effect(() => {
@@ -93,6 +94,11 @@
     {:else if page === 'plan'}
       {#key route.parts.join('/') + (route.query.e ?? '')}
         <PlanDetail id={Number(route.parts[1])} enrollment={Number(route.query.e ?? 0)} />
+      {/key}
+    {:else if page === 'group'}
+      <!-- 참여자 현황: 캐릭터 버전은 ‘함께’ 화면 -->
+      {#key route.parts[1]}
+        {#if character}<Together id={Number(route.parts[1])} />{:else}<Group id={Number(route.parts[1])} />{/if}
       {/key}
     {:else if page === 'progress'}
       <Progress />
