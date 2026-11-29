@@ -144,3 +144,17 @@ $('copy').addEventListener('click', async () => {
   clearTimeout(copyTimer);
   copyTimer = setTimeout(() => { $('copy').textContent = '복사하기'; $('copy-state').textContent = ''; }, 2400);
 });
+
+// ---------- 지금 보고 있는 버전을 위 단추에 표시 ----------
+const switches = [...document.querySelectorAll('.vswitch a')];
+const zones = ['character', 'plain', 'plans'].map((id) => document.getElementById(id));
+function markZone() {
+  const line = window.innerHeight * 0.4;
+  const now = zones.filter((z) => z.getBoundingClientRect().top <= line).pop()?.id;
+  for (const a of switches) {
+    if (a.hash === `#${now}`) a.setAttribute('aria-current', 'true');
+    else a.removeAttribute('aria-current');
+  }
+}
+addEventListener('scroll', markZone, { passive: true });
+markZone();

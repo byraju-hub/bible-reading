@@ -171,7 +171,8 @@ bash tests/env.sh stop <작업폴더>
 `docs/`가 GitHub Pages(main 브랜치의 `/docs`)로 공개됩니다. 빌드 과정 없이 그대로 올라갑니다.
 
 - 통독표 그림 자료는 서버 코드로 만듭니다: `php -d extension=mbstring tools/build_site_data.php`
-- 세 장입니다: `index.html`(버전 고르기, 통독표, 설치), `plain.html`(일반 버전), `character.html`(캐릭터 버전).
+- 한 장(`index.html`)입니다: 첫 화면, 캐릭터 버전, 일반 버전, 통독표, 설치, FAQ 순서. `character.html`·`plain.html` 은 그 자리로 보냅니다.
+- 스타일이나 스크립트를 고치면 `python tools/stamp_docs.py` 를 실행합니다(주소에 내용 표시를 붙여 예전 파일이 섞이지 않게).
 - 캐릭터 버전의 열매 그림 `docs/fruits.js` 는 `src/lib/game.js` 를 바꾸면 함께 갱신합니다.
 - `docs/img/char/` 와 화면 캡처 속 인물 사진은 만든 사람의 사진이며 AGPL 라이선스 대상이 아닙니다. 다른 곳에 쓰지 마세요.
 - 체험 본문은 함께 배포하는 개역한글(1961)과 WEB 시편 23편입니다.
