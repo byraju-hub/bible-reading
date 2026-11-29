@@ -1,0 +1,257 @@
+// 캐릭터 버전: 열매 적립·회수·한도·보너스, 선물, 함께, 시상, 캐릭터 그림.
+// 먼저 `npm run stage && bash tests/env.sh start <폴더>` (새 DB). 지난 날짜 읽음은 DB 에 직접 넣는다.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { addDays, weekday } from '../src/lib/dates.js';
+
+const BASE = process.env.BR_URL || 'http://127.0.0.1:8090/';
+const sql = (text) => execFileSync(process.env.BR_MYSQL || 'C:/xampp/mysql/bin/mysql.exe',
+  ['-uroot', '-proot', '-P3307', '-h127.0.0.1', '-N', 'br_test', '-e', text], { encoding: 'utf8' });
+
+class Client {
+  cookie = '';
+  async raw(url, opts = {}) {
+    const res = await fetch(BASE + url, { ...opts, headers: { ...(this.cookie && { Cookie: this.cookie }), ...opts.headers } });
+    const set = res.headers.getSetCookie().filter((c) => c.startsWith('br_sid='));
+    if (set.length) this.cookie = set.at(-1).split(';')[0];
+    return res;
+  }
+  async check(method, r, data, expect) {
+    const q = new URLSearchParams({ r, ...(method === 'GET' ? data : {}) });
+    const res = await this.raw(`api/index.php?${q}`, {
+      method,
+      headers: method === 'GET' ? {} : { 'Content-Type': 'application/json', 'X-BR': '1' },
+      body: method === 'GET' ? undefined : JSON.stringify(data ?? {}),
+    });
+    const text = await res.text();
+    assert.equal(res.status, expect, `${method} ${r} ${JSON.stringify(data)?.slice(0, 200)} → ${res.status} ${text.slice(0, 400)}`);
+    return JSON.parse(text);
+  }
+  get(r, d, expect = 200) { return this.check('GET', r, d, expect); }
+  post(r, d, expect = 200) { return this.check('POST', r, d, expect); }
+}
+
+let passed = 0;
+async function step(name, fn) {
+  await fn();
+  passed++;
+  console.log(`ok  ${name}`);
+}
+
+const admin = new Client();
+const a = new Client();
+const b = new Client();
+const c = new Client(); // 공동 통독 밖
+let today, aid, bid, cid, gid, ea;
+
+/** 한 일차를 모두 읽음으로. 마지막 응답을 돌려준다 */
+async function readDay(who, e, d, on = true) {
+  const { items } = await who.get('/day', { e, d });
+  const replies = [];
+  for (const it of items) replies.push(await who.post('/read', { enrollment_id: e, day_no: d, book: it.book, chapter: it.chapter, on, version: 'krv' }));
+  return { items, replies, last: replies.at(-1), earned: replies.flatMap((x) => x.reward.earned) };
+}
+const toggle = (who, e, d, it, on) => who.post('/read', { enrollment_id: e, day_no: d, book: it.book, chapter: it.chapter, on, version: 'krv' });
+
+await step('설치, 회원 셋, 공동 통독', async () => {
+  const html = await (await admin.raw('install/index.php', { method: 'POST', body: new URLSearchParams({ setup_key: 'local-test-key', username: 'admin', name: '관리자', password: 'admin-pass-123' }) })).text();
+  assert.match(html, /설치를 마쳤습니다/);
+  today = (await admin.get('/auth/me')).today;
+  await admin.post('/auth/login', { username: 'admin', password: 'admin-pass-123' });
+  const join = async (who, username, name) => (await who.post('/auth/join', { username, name, password: 'password-1' })).user.id;
+  aid = await join(a, 'eunhye', '김은혜');
+  bid = await join(b, 'hajun', '이하준');
+  cid = await join(c, 'outsider', '박바깥');
+  const plan = (await a.get('/plans')).plans.find((p) => p.slug === 'd90');
+  gid = (await admin.post('/admin/group', { name: '겨울 통독', plan_id: plan.id, start_date: today, weekdays: 127, pace: 'fit' })).id;
+  ea = (await a.post('/enroll', { group_id: gid })).id;
+  await b.post('/enroll', { group_id: gid });
+  assert.deepEqual((await a.get('/auth/me')).user.prefs, {});
+});
+
+await step('화면 버전 설정 저장', async () => {
+  await a.post('/me/save', { prefs: { mode: 'character', sound: true, celebrate: false, public: true } });
+  await a.post('/me/save', { prefs: { mode: 'zzz', sound: 'yes' } });
+  assert.deepEqual((await a.get('/auth/me')).user.prefs, { mode: 'character', celebrate: false, sound: true, public: true });
+});
+
+let first;
+await step('하루 분량을 마치면 1개, 7일 연속이면 보너스 1개', async () => {
+  // 지난 6일의 읽음
+  for (let i = 1; i <= 6; i++) sql(`INSERT INTO br_marks (user_id, book, chapter, read_at) VALUES (${aid}, 66, ${i}, '${addDays(today, -i)} 08:00:00')`);
+  const { items, replies, earned } = await readDay(a, ea, 1);
+  assert.ok(items.length > 1);
+  assert.ok(replies.slice(0, -1).every((r) => r.reward.earned.length === 0), '마지막 장 전에는 없다');
+  assert.deepEqual(earned.map((x) => x.kind), ['day', 'bonus']);
+  assert.ok(earned.every((x) => x.fruit >= 0 && x.fruit < 9));
+  assert.equal(replies.at(-1).reward.streak, 7);
+  assert.equal(replies.at(-1).reward.tokens, 2);
+  first = earned;
+});
+
+await step('읽음을 취소하면 회수하고, 다시 마치면 같은 열매', async () => {
+  const { items } = await a.get('/day', { e: ea, d: 1 });
+  for (let n = 0; n < 4; n++) {
+    const off = await toggle(a, ea, 1, items[0], false);
+    assert.equal(off.reward.tokens, 0);
+    const on = await toggle(a, ea, 1, items[0], true);
+    assert.deepEqual(on.reward.earned, first);
+  }
+  assert.equal(sql(`SELECT COUNT(*) FROM br_tokens WHERE user_id=${aid}`).trim(), '2');
+  // 이미 읽은 장을 또 읽음으로 보내도 늘지 않는다
+  assert.deepEqual((await toggle(a, ea, 1, items[0], true)).reward.earned, []);
+});
+
+await step('일차 열매는 하루 3개까지', async () => {
+  assert.equal((await readDay(a, ea, 2)).earned.length, 1);
+  assert.equal((await readDay(a, ea, 3)).earned.length, 1);
+  const four = await readDay(a, ea, 4);
+  assert.equal(four.earned.length, 0);
+  assert.equal(four.last.reward.capped, true);
+  assert.equal((await a.get('/game/basket')).earned, 4); // 일차 3 + 보너스 1
+});
+
+await step('학습 길과 요약', async () => {
+  const home = await a.get('/game/home');
+  assert.equal(home.streak, 7);
+  assert.equal(home.read_today, true);
+  assert.equal(home.path.id, ea);
+  assert.equal(home.path.current, 5);
+  assert.equal(home.path.days.length, 7);
+  const at = (n) => home.path.days.find((d) => d.day === n);
+  assert.equal(home.path.days[0].day, 2); // 지금 일차 앞의 3칸부터
+  assert.equal(at(2).left, 0);
+  assert.ok(at(2).fruit !== null);
+  assert.equal(at(4).left, 0);
+  assert.equal(at(4).fruit, null); // 한도에 걸린 날
+  assert.equal((await a.get('/game/home', { day: 1 })).path.days[0].fruit, first[0].fruit);
+  assert.equal(home.enrollments[0].today_left, 0);
+  assert.ok(home.enrollments[0].today_total > 0);
+  assert.equal(home.enrollments[0].group.members, 2);
+  const far = await a.get('/game/home', { e: ea, day: 90 });
+  assert.equal(far.path.days.at(-1).day, 90);
+  const cal = await a.get('/game/streak');
+  assert.equal(cal.longest, 7);
+  assert.equal(cal.next_bonus, 7);
+  assert.ok(cal.days[today] !== null);
+  assert.deepEqual(await a.get('/game/summary'), { streak: 7, tokens: 4 });
+});
+
+await step('쉬는 요일은 연속 기록을 끊지 않는다', async () => {
+  const mask = 127 & ~(1 << weekday(addDays(today, -1)));
+  const plan = (await c.get('/plans')).plans.find((p) => p.slug === 'd90');
+  await c.post('/enroll', { plan_id: plan.id, weekdays: mask, pace: 'keep' });
+  sql(`INSERT INTO br_marks (user_id, book, chapter, read_at) VALUES (${cid}, 66, 1, '${addDays(today, -2)} 08:00:00')`);
+  await c.post('/read', { book: 66, chapter: 2, on: true });
+  assert.equal((await c.get('/game/summary')).streak, 2);
+  assert.equal((await c.get('/today')).stats.streak, 2);
+  // 매일 읽는 사람은 하루 빠지면 끊기고, 끊긴 기록을 알려 준다
+  sql(`INSERT INTO br_marks (user_id, book, chapter, read_at) VALUES (${bid}, 66, 1, '${addDays(today, -4)} 08:00:00'), (${bid}, 66, 2, '${addDays(today, -3)} 08:00:00')`);
+  const home = await b.get('/game/home');
+  assert.deepEqual([home.streak, home.broken, home.read_today], [0, 2, false]);
+});
+
+let sentFruit;
+await step('선물: 가진 만큼, 같은 공동 통독에게만', async () => {
+  const have = (await a.get('/game/basket')).have;
+  sentFruit = have.findIndex((n) => n > 0);
+  const none = have.findIndex((n) => n === 0);
+  await a.post('/gift', { to: aid, fruit: sentFruit, qty: 1 }, 422);
+  await a.post('/gift', { to: cid, fruit: sentFruit, qty: 1 }, 403);
+  await c.post('/gift', { to: aid, fruit: 0, qty: 1 }, 403);
+  await a.post('/gift', { to: bid, fruit: none, qty: 1 }, 422);
+  await a.post('/gift', { to: bid, fruit: sentFruit, qty: have[sentFruit] + 1 }, 422);
+  await a.post('/gift', { to: bid, fruit: sentFruit, qty: 0 }, 422);
+  await a.post('/gift', { to: bid, fruit: sentFruit, qty: 1, message: 9 }, 422);
+  const after = await a.post('/gift', { to: bid, fruit: sentFruit, qty: 1, message: 2 });
+  assert.deepEqual([after.earned, after.sent, after.total], [4, 1, 3]);
+  const got = await b.get('/game/basket');
+  assert.deepEqual([got.earned, got.received, got.total, got.have[sentFruit]], [0, 1, 1, 1]);
+});
+
+await step('받은 알림과 고마워요', async () => {
+  const [gift] = (await b.get('/game/home')).gifts;
+  assert.deepEqual([gift.name, gift.fruit, gift.qty, gift.message], ['김은혜', sentFruit, 1, 2]);
+  await c.post('/gift/seen', { id: gift.id, thank: true }); // 남의 선물은 바뀌지 않는다
+  assert.equal((await b.get('/game/home')).gifts.length, 1);
+  await b.post('/gift/seen', { id: gift.id, thank: true });
+  assert.equal((await b.get('/game/home')).gifts.length, 0);
+  const [thanks] = (await a.get('/game/home')).thanks;
+  assert.equal(thanks.name, '이하준');
+  await a.post('/gift/thanks_seen', { id: thanks.id });
+  assert.equal((await a.get('/game/home')).thanks.length, 0);
+  // 받은 열매는 다시 선물할 수 있다
+  await b.post('/gift', { to: aid, fruit: sentFruit, qty: 1, message: 0 });
+});
+
+await step('함께: 참여자, 주간 목표, 소식, 숨기기', async () => {
+  const t = await a.get('/game/together');
+  assert.deepEqual(t.members.map((m) => m.name), ['김은혜', '이하준']);
+  assert.equal(t.week, 4);
+  assert.equal(t.goal, 10);
+  assert.ok(t.feed.some((f) => f.type === 'gift' && f.to === '이하준'));
+  assert.ok(t.feed.some((f) => f.type === 'streak' && f.days === 7));
+  assert.ok(t.feed.some((f) => f.type === 'idle' && f.name === '이하준' && f.days === 3));
+  assert.equal((await c.get('/game/together')).group, null);
+  await admin.post('/admin/group', { id: gid, name: '겨울 통독', is_open: true, week_goal: 200 });
+  await b.post('/me/save', { prefs: { public: false } });
+  const hidden = await a.get('/game/together');
+  assert.equal(hidden.goal, 200);
+  assert.equal(hidden.members.find((m) => m.id === bid).state, '');
+  assert.ok(!hidden.feed.some((f) => f.name === '이하준' || f.to === '이하준'));
+});
+
+await step('시상 현황: 관리자만, 선물해도 모은 수는 그대로', async () => {
+  await a.get('/admin/awards', undefined, 403);
+  await admin.get('/admin/awards', { from: today, to: addDays(today, -1) }, 422);
+  const r = await admin.get('/admin/awards', { from: addDays(today, -30), to: today, group: gid });
+  assert.equal(r.rows.length, 2);
+  const [top, second] = r.rows;
+  assert.deepEqual([top.name, top.earned, top.sent, top.received, top.streak], ['김은혜', 4, 1, 1, 7]);
+  assert.deepEqual([second.name, second.earned, second.sent, second.received], ['이하준', 0, 1, 1]);
+  assert.equal((await admin.get('/admin/awards')).rows.length, 4);
+});
+
+await step('선물한 뒤 취소해도 가진 수는 음수가 되지 않는다', async () => {
+  for (let d = 1; d <= 4; d++) await readDay(a, ea, d, false);
+  const bag = await a.get('/game/basket');
+  assert.equal(bag.earned, 0);
+  assert.ok(bag.have.every((n) => n >= 0));
+  assert.equal((await admin.get('/admin/awards', { group: gid })).rows.find((x) => x.id === aid).earned, 0);
+});
+
+await step('처음부터 다시 읽어도 모은 열매는 남고, 같은 분량에서 다시 받는다', async () => {
+  await readDay(a, ea, 1);
+  const kept = (await a.get('/game/basket')).earned;
+  assert.ok(kept >= 1);
+  const { current } = await a.get('/progress');
+  await a.post('/cycle/restart', { chapters: current.chapters });
+  assert.equal((await a.get('/game/basket')).earned, kept);
+  sql(`UPDATE br_tokens SET earn_date='${addDays(today, -1)}' WHERE user_id=${aid}`); // 하루 한도를 비운다
+  assert.ok((await readDay(a, ea, 1)).earned.some((x) => x.kind === 'day'));
+});
+
+await step('캐릭터 그림: 관리자만 올리고 회원만 본다', async () => {
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  await a.post('/admin/character', { mood: 'point', image: png }, 403);
+  await admin.post('/admin/character', { mood: '../x', image: png }, 422);
+  await admin.post('/admin/character', { mood: 'point', image: 'data:image/png;base64,aGVsbG8=' }, 422);
+  await admin.post('/admin/character', { mood: 'point', image: 'data:text/html;base64,aGVsbG8=' }, 422);
+  const { characters } = await admin.post('/admin/character', { mood: 'point', image: png });
+  assert.ok(characters.point);
+  const img = await a.raw('api/index.php?r=/character&m=point');
+  assert.equal(img.headers.get('content-type'), 'image/png');
+  assert.equal((await new Client().raw('api/index.php?r=/character&m=point')).status, 401);
+  assert.equal((await a.raw('api/index.php?r=/character&m=../config')).status, 404);
+  assert.ok(!(await admin.post('/admin/character', { mood: 'point' })).characters.point);
+  assert.equal((await a.raw('api/index.php?r=/character&m=point')).status, 404);
+});
+
+await step('회원을 지우면 그 회원의 열매는 지우고 받은 선물은 남는다', async () => {
+  const before = (await b.get('/game/basket')).received;
+  await admin.post('/admin/user', { id: aid, action: 'delete' });
+  assert.equal(sql(`SELECT COUNT(*) FROM br_tokens WHERE user_id=${aid}`).trim(), '0');
+  assert.equal((await b.get('/game/basket')).received, before);
+});
+
+console.log(`\n${passed}개 통과`);

@@ -5,6 +5,7 @@
   import { go } from '../../lib/router.svelte.js';
   import { ago, shortDate, weekdayText } from '../../lib/dates.js';
   import WeekdayPicker from '../../components/WeekdayPicker.svelte';
+  import { saveCsv } from '../../lib/csv.js';
 
   let { id } = $props();
   let data = $state(null);
@@ -59,21 +60,18 @@
       go('#/admin/groups');
     } catch (err) { toast(err.message); }
   }
-  /** 엑셀에서 열 수 있는 CSV. 수식으로 해석될 수 있는 앞글자는 막는다. */
   function download() {
-    const cell = (v) => {
-      let s = String(v ?? '');
-      if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-      return `"${s.replaceAll('"', '""')}"`;
-    };
-    const rows = [['이름', '소속', '진도(%)', '읽은 장', '연속(일)', '마지막 읽음', '상태'],
-      ...members.map((m) => [m.name, m.affiliation, m.percent, m.done, m.streak, m.last_read ?? '', status(m)[0]])];
-    const blob = new Blob(['﻿' + rows.map((r) => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `${data.group.name}_${app.today}.csv`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    saveCsv(`${data.group.name}_${app.today}.csv`, [['이름', '소속', '진도(%)', '읽은 장', '연속(일)', '마지막 읽음', '상태'],
+      ...members.map((m) => [m.name, m.affiliation, m.percent, m.done, m.streak, m.last_read ?? '', status(m)[0]])]);
+  }
+  async function setGoal(e) {
+    e.preventDefault();
+    try {
+      const goal = Number(new FormData(e.target).get('goal') || 0);
+      await post('/admin/group', { id, name: data.group.name, description: data.group.description, is_open: !!data.group.is_open, week_goal: goal });
+      toast('주간 목표를 저장했습니다.');
+      await load();
+    } catch (err) { toast(err.message); }
   }
 </script>
 
@@ -120,6 +118,12 @@
         {/each}
       </tbody>
     </table>
+  </section>
+  <section class="card pad">
+    <form onsubmit={setGoal}>
+      <label class="inp">주간 열매 목표 (캐릭터 버전 ‘함께’ 화면, 0이면 인원 × 5)<input type="number" name="goal" min="0" max="100000" inputmode="numeric" value={data.group.week_goal} /></label>
+      <button class="btn ghost block">목표 저장</button>
+    </form>
   </section>
   <p class="actions">
     <button class="linkbtn" onclick={() => setOpen(!data.group.is_open)}>{data.group.is_open ? '모집 마감' : '다시 모집'}</button>

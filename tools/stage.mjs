@@ -11,6 +11,8 @@ cpSync('server', out, {
   recursive: true,
   filter: (s) => !/[\/](config\.php|sessions)$/.test(s),
 });
+// 캐릭터 그림(characters/, git 제외)이 있으면 서버 자료로 함께 올린다
+if (existsSync('characters')) cpSync('characters', `${out}/data/characters`, { recursive: true });
 if (keep) {
   cpSync('build/config.keep.php', `${out}/api/config.php`);
   rmSync('build/config.keep.php');

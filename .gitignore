@@ -1,6 +1,9 @@
 # 성경 본문(저작권 역본) — tools/split_bible.py 로 만들고 git 에 올리지 않는다
 server/data/bible/
 server/data/sessions/
+server/data/characters/
+# 캐릭터 그림(개인 사진 등)
+characters/
 source/
 
 # 서버 설정·접속 정보

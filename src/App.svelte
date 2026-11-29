@@ -1,9 +1,10 @@
 <script>
   import { onMount } from 'svelte';
-  import { app, boot } from './lib/state.svelte.js';
+  import { app, boot, isCharacter, refreshGame } from './lib/state.svelte.js';
   import { route, go } from './lib/router.svelte.js';
   import Icon from './components/Icon.svelte';
   import Footer from './components/Footer.svelte';
+  import Fruit from './components/Fruit.svelte';
   import Auth from './views/Auth.svelte';
   import Today from './views/Today.svelte';
   import Read from './views/Read.svelte';
@@ -14,17 +15,37 @@
   import Me from './views/Me.svelte';
   import Notes from './views/Notes.svelte';
   import Admin from './views/Admin.svelte';
+  import Path from './views/game/Path.svelte';
+  import Streak from './views/game/Streak.svelte';
+  import Basket from './views/game/Basket.svelte';
+  import Send from './views/game/Send.svelte';
+  import Together from './views/game/Together.svelte';
 
   onMount(boot);
 
   const page = $derived(route.parts[0] ?? '');
-  const TABS = [
-    { page: '', label: '오늘', icon: 'home' },
-    { page: 'bible', label: '성경', icon: 'book' },
-    { page: 'plans', label: '통독표', icon: 'list' },
-    { page: 'progress', label: '내 진도', icon: 'chart' },
-  ];
-  const activeTab = $derived(page === 'read' ? 'bible' : page === 'plan' ? 'plans' : page === 'notes' ? 'progress' : page);
+  const character = $derived(isCharacter());
+  const TABS = $derived(character
+    ? [
+      { page: '', label: '학습 길', icon: 'path' },
+      { page: 'bible', label: '성경', icon: 'book' },
+      { page: 'basket', label: '바구니', icon: 'basket' },
+      { page: 'together', label: '함께', icon: 'people' },
+    ]
+    : [
+      { page: '', label: '오늘', icon: 'home' },
+      { page: 'bible', label: '성경', icon: 'book' },
+      { page: 'plans', label: '통독표', icon: 'list' },
+      { page: 'progress', label: '내 진도', icon: 'chart' },
+    ]);
+  const SAME = { read: 'bible', plan: 'plans', notes: 'progress' };
+  const SAME_CHARACTER = { read: 'bible', gift: 'basket', streak: '', plans: '', plan: '', progress: '', notes: '' };
+  const activeTab = $derived((character ? SAME_CHARACTER : SAME)[page] ?? page);
+  // 화면을 옮길 때마다 머리의 연속일·열매 수를 새로 읽는다
+  $effect(() => {
+    page;
+    if (app.ready && character) refreshGame();
+  });
 
   $effect(() => {
     if (app.ready && app.user && (page === 'login' || page === 'join')) go('#/', true);
@@ -43,6 +64,12 @@
 {:else}
   <header class="top">
     <a class="brand" href="#/"><img src="icon.svg" alt="" width="28" height="28" /><span>{app.site.site_name}</span></a>
+    {#if character}
+      <div class="hud">
+        <a href="#/streak" aria-label="연속 {app.game.streak}일"><span class="flame" aria-hidden="true"></span><b>{app.game.streak}</b>일</a>
+        <a href="#/basket" aria-label="가진 열매 {app.game.tokens}개"><Fruit id={5} size={24} /><b>{app.game.tokens}</b>개</a>
+      </div>
+    {/if}
     <nav class="topnav" aria-label="주 메뉴">
       {#each TABS as t}
         <a href="#/{t.page}" aria-current={activeTab === t.page ? 'page' : undefined}><Icon name={t.icon} size={18} />{t.label}</a>
@@ -75,6 +102,16 @@
       <Notes />
     {:else if page === 'admin' && app.user.role === 'admin'}
       <Admin />
+    {:else if character && page === 'streak'}
+      <Streak />
+    {:else if character && page === 'basket'}
+      <Basket />
+    {:else if character && page === 'gift'}
+      <Send />
+    {:else if character && page === 'together'}
+      <Together />
+    {:else if character}
+      <Path />
     {:else}
       <Today />
     {/if}

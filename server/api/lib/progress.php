@@ -171,20 +171,6 @@ function change_weekdays(array $e, array $plan, $mask, $pace)
     q('UPDATE br_enrollments SET weekdays=?, pace=?, day_offset=? WHERE id=?', [$mask, $pace, $offset, $e['id']]);
 }
 
-/** 읽은 날짜(내림차순) → 연속일. 오늘 아직 안 읽었으면 어제까지의 연속을 보여 준다. */
-function streak_from_dates(array $datesDesc)
-{
-    if (!$datesDesc) return 0;
-    $gap = days_between($datesDesc[0], today());
-    if ($gap > 1) return 0;
-    $n = 1;
-    for ($i = 1; $i < count($datesDesc); $i++) {
-        if (days_between($datesDesc[$i], $datesDesc[$i - 1]) !== 1) break;
-        $n++;
-    }
-    return $n;
-}
-
 /** 한 번이라도 장 전체를 읽은 장: [[book, chapter, 회차 수], ...] */
 function read_chapters($userId)
 {
@@ -199,11 +185,11 @@ function read_chapters($userId)
 
 function user_stats($userId)
 {
-    $dates = array_column(rows('SELECT DISTINCT DATE(read_at) AS d FROM br_marks WHERE user_id=? ORDER BY d DESC', [$userId]), 'd');
+    $dates = read_dates($userId);
     return [
         'chapters' => count(read_chapters($userId)),
         'days' => count($dates),
-        'streak' => streak_from_dates($dates),
+        'streak' => current_streak($dates, reading_mask($userId), today()),
     ];
 }
 

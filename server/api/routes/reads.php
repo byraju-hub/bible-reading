@@ -65,6 +65,8 @@ route('POST', '/read', function () {
     if (!isset(br_version_list()[$ver])) $ver = base_version();
     if ($book < 1 || $book > 66 || $ch < 1 || $ch > chapter_count($book)) throw new ApiError('없는 장입니다.', 422);
     $e = $plan = null;
+    migrate();
+    $before = load_marks(uid());
     if ($eid) {
         $e = my_enrollment($eid);
         $plan = plan_row($e['plan_id']);
@@ -79,7 +81,9 @@ route('POST', '/read', function () {
         add_mark(uid(), $book, $ch, 1, 0, 0, $ver, now());
     }
     sync_statuses(uid());
-    $out = ['done' => chapter_read($book, $ch)];
+    $reward = settle_tokens(uid(), $book, $ch, $before);
+    $out = ['done' => chapter_read($book, $ch),
+        'reward' => $reward + ['streak' => user_streak(uid()), 'tokens' => basket(uid())['total']]];
     if ($eid) {
         $marks = user_marks(uid());
         $e = my_enrollment($eid);

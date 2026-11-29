@@ -1,7 +1,7 @@
 import { get, post, setUnauthorized } from './api.js';
 
 const ME_KEY = 'br-me';
-const PREF_DEFAULT = { font: 17, theme: 'system' };
+const PREF_DEFAULT = { font: 17, theme: 'system', mode: 'plain', celebrate: true, sound: false, public: true };
 const BIBLE_DEFAULT = { base: 'kor61', versions: [] };
 
 export const app = $state({
@@ -12,6 +12,8 @@ export const app = $state({
   today: '',
   books: [],
   bible: BIBLE_DEFAULT,
+  characters: {}, // 서버에 올린 캐릭터 그림 [표정 → 바뀐 시각]
+  game: { streak: 0, tokens: 0 },
   toast: '',
 });
 
@@ -39,12 +41,37 @@ export function prefs() {
   return p;
 }
 
+export const isCharacter = () => !!app.user && prefs().mode === 'character';
+
 export function applyLook() {
   const p = prefs();
   const root = document.documentElement;
-  if (p.theme === 'system') delete root.dataset.theme;
-  else root.dataset.theme = p.theme;
+  const character = isCharacter();
+  if (character) {
+    root.dataset.mode = 'character';
+    root.dataset.theme = 'light'; // 캐릭터 버전은 밝은 화면
+    loadGameFont();
+  } else {
+    delete root.dataset.mode;
+    if (p.theme === 'system') delete root.dataset.theme;
+    else root.dataset.theme = p.theme;
+  }
   root.style.setProperty('--verse-size', `${p.font}px`);
+}
+
+function loadGameFont() {
+  if (document.getElementById('game-font')) return;
+  const link = document.createElement('link');
+  link.id = 'game-font';
+  link.rel = 'stylesheet';
+  link.href = 'https://fonts.googleapis.com/css2?family=Jua&display=swap';
+  document.head.append(link);
+}
+
+/** 머리의 연속일·열매 수를 새로 읽는다 */
+export async function refreshGame() {
+  if (!isCharacter()) return;
+  try { app.game = await get('/game/summary'); } catch { /* 다음에 다시 */ }
 }
 
 let toastTimer;
@@ -63,7 +90,7 @@ function remember(me) {
 
 export async function setUser(user) {
   app.user = user;
-  remember(user ? { user, site: app.site, bible: app.bible, today: app.today } : null);
+  remember(user ? { user, site: app.site, bible: app.bible, characters: app.characters, today: app.today } : null);
   applyLook();
   if (user && !app.books.length) app.books = (await get('/bible/books')).books;
 }
@@ -82,6 +109,7 @@ export async function boot() {
     }
     app.site = me.site;
     app.bible = me.bible ?? BIBLE_DEFAULT;
+    app.characters = me.characters ?? {};
     app.today = me.today;
     document.title = me.site.site_name;
     await setUser(me.user);

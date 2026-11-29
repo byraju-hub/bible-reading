@@ -1,13 +1,15 @@
 <script>
   import { onMount, tick } from 'svelte';
   import { get, post } from '../lib/api.js';
-  import { app, prefs, savePrefs, versionOf, bookName, unitOf, refText, toast } from '../lib/state.svelte.js';
+  import { app, prefs, savePrefs, versionOf, bookName, unitOf, refText, toast, isCharacter, refreshGame } from '../lib/state.svelte.js';
   import { go } from '../lib/router.svelte.js';
   import { alignVerses, inRange, versesText } from '../lib/verses.js';
   import { nthReadingDate, monthDay } from '../lib/dates.js';
   import Icon from '../components/Icon.svelte';
   import NoteEditor from '../components/NoteEditor.svelte';
   import VersionSeg from '../components/VersionSeg.svelte';
+  import Buddy from '../components/Buddy.svelte';
+  import Celebrate from '../components/Celebrate.svelte';
 
   let { book, chapter, enrollment, day, focus = 0 } = $props();
 
@@ -20,6 +22,7 @@
   let summary = $state(null);
   let freeDone = $state(false);
   let busy = $state(false);
+  let party = $state(null); // 캐릭터 버전의 완료 축하
   let whole = $state(false);
   let fontOpen = $state(false);
   let marks = $state({}); // 절 번호 → 형광펜 색(1~5)
@@ -111,6 +114,7 @@
         summary = res.enrollment;
         if (res.enrollment.status === 'done') toast('통독을 완주했습니다. 축하해요!');
       }
+      if (isCharacter()) celebrate(res);
     } catch (e) {
       toast(e.message);
     } finally {
@@ -118,6 +122,20 @@
     }
   }
 
+  function celebrate(res) {
+    refreshGame();
+    if (!res.done && !inPlan) return;
+    const dayDone = inPlan && planItem?.done && items.every((i) => i.done);
+    if (!dayDone && !res.reward.earned.length) {
+      if (res.reward.capped) toast('오늘 받을 수 있는 열매를 모두 받았어요.');
+      return;
+    }
+    const today = !summary || day === summary.today_day;
+    party = {
+      reward: res.reward, chapters: dayDone ? items.length : 0,
+      title: !dayDone ? '열매를 받았어요!' : today ? '오늘 통독 완료!' : `${day}일차 완료!`,
+    };
+  }
   const COLORS = ['노랑', '연두', '하늘', '분홍', '보라'];
   const numbers = (v) => Array.from({ length: v.z - v.a + 1 }, (_, i) => v.a + i);
   const colorOf = (v) => numbers(v).map((n) => marks[n]).find(Boolean) ?? 0;
@@ -250,10 +268,16 @@
     </div>
 
     <section class="card endbox">
+      {#if isCharacter()}
+        <div class="read-buddy">
+          <Buddy mood={done ? 'rocket' : 'wait'} size={104} />
+          <p class="bubble">{done ? '잘했어요!' : '끝까지 읽었으면 눌러 주세요'}</p>
+        </div>
+      {/if}
       <p>{refText(book, chapter, ...range)}을 다 읽으셨나요?</p>
       {#if inPlan && planItem.round > 1}<p class="round">이 통독에서 {planItem.round}번째 읽는 부분입니다.</p>{/if}
       <button class="readbtn" class:on={done} aria-pressed={done} disabled={busy} onclick={toggle}>
-        <span class="ck"></span>{done ? '읽었어요' : '읽음'}
+        <span class="ck"></span>{done ? '읽었어요' : isCharacter() ? '다 읽었어요' : '읽음'}
       </button>
       {#if done}
         <div class="after">
@@ -282,6 +306,10 @@
     <button class="linkbtn" onclick={writeNote}>메모</button>
     <button class="linkbtn" onclick={() => (picked = [])}>닫기</button>
   </div>
+{/if}
+
+{#if party}
+  <Celebrate {...party} next={dayHome.href} onclose={() => (party = null)} />
 {/if}
 
 {#if editing}
