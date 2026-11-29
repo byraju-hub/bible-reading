@@ -64,6 +64,7 @@ CREATE TABLE IF NOT EXISTS br_groups (
   pace VARCHAR(4) NOT NULL DEFAULT 'fit',
   description VARCHAR(255) NOT NULL DEFAULT '',
   is_open TINYINT NOT NULL DEFAULT 1,
+  week_goal INT UNSIGNED NOT NULL DEFAULT 0,
   created_by INT UNSIGNED NOT NULL,
   created_at DATETIME NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -137,4 +138,39 @@ CREATE TABLE IF NOT EXISTS br_notes (
   updated_at DATETIME NOT NULL,
   INDEX (user_id, book, chapter),
   INDEX (user_id, updated_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 과일 열매(토큰): 하루 분량 완료·연속 보너스. active 0 = 읽음 취소로 회수
+CREATE TABLE IF NOT EXISTS br_tokens (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  fruit TINYINT UNSIGNED NOT NULL,
+  kind VARCHAR(8) NOT NULL,
+  ref VARCHAR(48) NOT NULL,
+  cycle INT UNSIGNED NOT NULL DEFAULT 0,
+  items TEXT NOT NULL,
+  streak INT UNSIGNED NOT NULL DEFAULT 0,
+  active TINYINT NOT NULL DEFAULT 1,
+  earn_date DATE NOT NULL,
+  created_at DATETIME NOT NULL,
+  UNIQUE KEY (user_id, ref),
+  INDEX (user_id, earn_date),
+  INDEX (earn_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 열매 선물
+CREATE TABLE IF NOT EXISTS br_gifts (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  from_user INT UNSIGNED NOT NULL,
+  to_user INT UNSIGNED NOT NULL,
+  fruit TINYINT UNSIGNED NOT NULL,
+  qty SMALLINT UNSIGNED NOT NULL,
+  message TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL,
+  seen_at DATETIME NULL,
+  thanked_at DATETIME NULL,
+  thanks_seen_at DATETIME NULL,
+  INDEX (from_user),
+  INDEX (to_user, seen_at),
+  INDEX (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

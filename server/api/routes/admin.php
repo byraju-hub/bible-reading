@@ -69,6 +69,8 @@ route('POST', '/admin/user', function () {
         if ($self) throw new ApiError('자기 계정은 지울 수 없습니다.', 422);
         db()->beginTransaction();
         q('DELETE FROM br_marks WHERE user_id=?', [$u['id']]);
+        // 주고받은 선물은 상대의 열매 수가 달라지지 않도록 남긴다
+        q('DELETE FROM br_tokens WHERE user_id=?', [$u['id']]);
         q('DELETE FROM br_cycles WHERE user_id=?', [$u['id']]);
         if (val("SHOW TABLES LIKE 'br\\_reads\\_v1'")) q('DELETE FROM br_reads_v1 WHERE user_id=?', [$u['id']]);
         q('DELETE FROM br_highlights WHERE user_id=?', [$u['id']]);
@@ -100,9 +102,8 @@ route('GET', '/admin/group', function () {
     foreach ($list as $e) {
         $s = member_summary($e, $plan, load_marks($e['user_id']));
         $last = val('SELECT MAX(read_at) FROM br_marks WHERE user_id=?', [$e['user_id']]);
-        $dates = array_column(rows('SELECT DISTINCT DATE(read_at) AS d FROM br_marks WHERE user_id=? ORDER BY d DESC', [$e['user_id']]), 'd');
         $members[] = ['finished' => in_array($e['status'], ['done', 'archived'], true), 'user_id' => (int)$e['user_id'], 'name' => $e['name'], 'affiliation' => $e['affiliation'],
-            'percent' => $s['percent'], 'done' => $s['done'], 'behind' => $s['behind'], 'streak' => streak_from_dates($dates),
+            'percent' => $s['percent'], 'done' => $s['done'], 'behind' => $s['behind'], 'streak' => user_streak($e['user_id']),
             'last_read' => $last, 'idle_days' => $last ? days_between(substr($last, 0, 10), today()) : null];
     }
     $as = ['start_date' => $g['start_date'], 'day_offset' => 0, 'weekdays' => $g['weekdays'], 'pace' => $g['pace']];
@@ -122,7 +123,8 @@ route('POST', '/admin/group', function () {
     $desc = str_input('description', 255);
     $open = input('is_open', true) ? 1 : 0;
     if ($id) {
-        q('UPDATE br_groups SET name=?, description=?, is_open=? WHERE id=?', [$name, $desc, $open, $id]);
+        $goal = max(0, min(100000, int_input('week_goal', (int)val('SELECT week_goal FROM br_groups WHERE id=?', [$id]))));
+        q('UPDATE br_groups SET name=?, description=?, is_open=?, week_goal=? WHERE id=?', [$name, $desc, $open, $goal, $id]);
         return ['id' => $id];
     }
     $planId = int_input('plan_id');

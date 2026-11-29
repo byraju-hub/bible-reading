@@ -1,8 +1,9 @@
 <script>
   import { post } from '../lib/api.js';
-  import { app, prefs, savePrefs, setUser, logout, toast } from '../lib/state.svelte.js';
+  import { app, prefs, savePrefs, setUser, logout, toast, refreshGame } from '../lib/state.svelte.js';
   import { go } from '../lib/router.svelte.js';
   import VersionSeg from '../components/VersionSeg.svelte';
+  import Buddy from '../components/Buddy.svelte';
 
   let profile = $state({ name: app.user.name, email: app.user.email, group_name: app.user.group_name });
   let pw = $state({ current: '', password: '', password2: '' });
@@ -23,12 +24,38 @@
       toast('비밀번호를 바꿨습니다.');
     } catch (err) { toast(err.message); }
   }
+  async function pickMode(mode) {
+    await savePrefs({ mode });
+    refreshGame();
+  }
   async function out() {
     try { await logout(); go('#/login'); } catch (err) { toast(err.message); }
   }
 </script>
 
 <h1>내 정보</h1>
+
+<section class="card pad">
+  <h2>화면 버전</h2>
+  <div class="versions-pick">
+    <button class:on={prefs().mode !== 'character'} aria-pressed={prefs().mode !== 'character'} onclick={() => pickMode('plain')}>
+      <span class="preview"><span class="lines"></span></span>
+      <span><b>일반 버전</b><span>차분한 화면</span></span>
+    </button>
+    <button class:on={prefs().mode === 'character'} aria-pressed={prefs().mode === 'character'} onclick={() => pickMode('character')}>
+      <span class="preview"><Buddy mood="point" size={72} /></span>
+      <span><b>캐릭터 버전</b><span>학습 길, 열매, 선물</span></span>
+    </button>
+  </div>
+  <p class="muted small gap">언제든 바꿀 수 있어요. 읽음 기록과 열매는 두 버전이 함께 씁니다.</p>
+  <label class="check"><input type="checkbox" checked={prefs().public} onchange={(e) => savePrefs({ public: e.target.checked })} />함께 읽는 사람에게 내 진행 상황과 소식 보이기</label>
+  <p class="muted small">공동 통독의 캐릭터 버전 ‘함께’ 화면에 적용됩니다. 끄면 이름만 보입니다. 관리자는 항상 볼 수 있어요.</p>
+  {#if prefs().mode === 'character'}
+    <label class="check"><input type="checkbox" checked={prefs().celebrate} onchange={(e) => savePrefs({ celebrate: e.target.checked })} />축하 애니메이션</label>
+    <label class="check"><input type="checkbox" checked={prefs().sound} onchange={(e) => savePrefs({ sound: e.target.checked })} />효과음</label>
+    <p class="actions"><a href="#/plans">통독표</a><a href="#/progress">내 진도</a><a href="#/notes">묵상 메모</a></p>
+  {/if}
+</section>
 
 <section class="card pad">
   <h2>읽기 설정</h2>
@@ -40,12 +67,14 @@
       <button class:on={prefs().font === v} aria-pressed={prefs().font === v} onclick={() => savePrefs({ font: v })}>{l}</button>
     {/each}
   </div>
-  <p class="label">화면</p>
-  <div class="seg">
-    {#each [['system', '기기 설정'], ['light', '밝게'], ['dark', '어둡게']] as [v, l]}
-      <button class:on={prefs().theme === v} aria-pressed={prefs().theme === v} onclick={() => savePrefs({ theme: v })}>{l}</button>
-    {/each}
-  </div>
+  {#if prefs().mode !== 'character'}
+    <p class="label">화면</p>
+    <div class="seg">
+      {#each [['system', '기기 설정'], ['light', '밝게'], ['dark', '어둡게']] as [v, l]}
+        <button class:on={prefs().theme === v} aria-pressed={prefs().theme === v} onclick={() => savePrefs({ theme: v })}>{l}</button>
+      {/each}
+    </div>
+  {/if}
 </section>
 
 <section class="card pad">

@@ -42,7 +42,7 @@ function add_attempt($kind, $key)
 route('GET', '/auth/me', function () {
     migrate();
     $u = current_user();
-    return ['user' => $u ? public_user($u) : null, 'site' => site_info(), 'bible' => bible_info(), 'today' => today()];
+    return ['user' => $u ? public_user($u) : null, 'site' => site_info(), 'bible' => bible_info(), 'characters' => character_info(), 'today' => today()];
 }, 'public');
 
 route('POST', '/auth/login', function () {
@@ -127,6 +127,9 @@ route('POST', '/me/save', function () {
         }
         if (in_array($p['theme'] ?? null, ['system', 'light', 'dark'], true)) $prefs['theme'] = $p['theme'];
         if (isset($p['font']) && is_numeric($p['font'])) $prefs['font'] = max(15, min(24, (int)$p['font']));
+        // 화면 버전과 캐릭터 버전 설정
+        if (in_array($p['mode'] ?? null, ['plain', 'character'], true)) $prefs['mode'] = $p['mode'];
+        foreach (['celebrate', 'sound', 'public'] as $k) if (is_bool($p[$k] ?? null)) $prefs[$k] = $p[$k];
         q('UPDATE br_users SET prefs=? WHERE id=?', [json_encode($prefs), $u['id']]);
     }
     return ['user' => public_user(row('SELECT * FROM br_users WHERE id=?', [$u['id']]))];

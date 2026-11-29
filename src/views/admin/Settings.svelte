@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { get, post } from '../../lib/api.js';
   import { app, toast } from '../../lib/state.svelte.js';
+  import CharacterUpload from '../../components/CharacterUpload.svelte';
 
   let form = $state(null);
   let error = $state('');
@@ -37,4 +38,5 @@
       <button class="btn block">저장</button>
     </form>
   </section>
+  <CharacterUpload />
 {/if}

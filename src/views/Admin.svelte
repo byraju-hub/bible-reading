@@ -5,8 +5,9 @@
   import AdminGroups from './admin/Groups.svelte';
   import AdminPlans from './admin/Plans.svelte';
   import AdminSettings from './admin/Settings.svelte';
+  import AdminAwards from './admin/Awards.svelte';
 
-  const MENU = [['', '현황'], ['users', '회원'], ['groups', '공동 통독'], ['plans', '통독표'], ['settings', '설정']];
+  const MENU = [['', '현황'], ['users', '회원'], ['groups', '공동 통독'], ['plans', '통독표'], ['awards', '시상'], ['settings', '설정']];
   const tab = $derived(route.parts[1] ?? '');
 </script>
 
@@ -25,6 +26,8 @@
   <AdminPlans />
 {:else if tab === 'settings'}
   <AdminSettings />
+{:else if tab === 'awards'}
+  <AdminAwards />
 {:else}
   <AdminStats />
 {/if}

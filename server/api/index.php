@@ -7,7 +7,8 @@ require __DIR__ . '/lib/plans.php';
 require __DIR__ . '/lib/marks.php';
 require __DIR__ . '/lib/versions.php';
 require __DIR__ . '/lib/progress.php';
-foreach (['auth', 'bible', 'cycles', 'highlights', 'notes', 'plans', 'reads', 'admin'] as $name) {
+require __DIR__ . '/lib/game.php';
+foreach (['auth', 'bible', 'cycles', 'highlights', 'notes', 'plans', 'reads', 'game', 'admin'] as $name) {
     require __DIR__ . "/routes/$name.php";
 }
 dispatch();
