@@ -44,7 +44,7 @@
     </button>
     <button class:on={prefs().mode === 'character'} aria-pressed={prefs().mode === 'character'} onclick={() => pickMode('character')}>
       <span class="preview"><Buddy mood="point" size={72} /></span>
-      <span><b>캐릭터 버전</b><span>학습 길, 열매, 선물</span></span>
+      <span><b>캐릭터 버전</b><span>통독 길, 열매, 선물</span></span>
     </button>
   </div>
   <p class="muted small gap">언제든 바꿀 수 있어요. 읽음 기록과 열매는 두 버전이 함께 씁니다.</p>
