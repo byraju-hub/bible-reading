@@ -60,7 +60,7 @@
         </label>
         {#if mode === 'join'}
           <label class="inp">비밀번호 확인<input type="password" bind:value={form.password2} required autocomplete="new-password" /></label>
-          <label class="inp">소속 (선택)<input bind:value={form.group_name} maxlength="50" placeholder="교구·목장" /></label>
+          <label class="inp">소속 (선택)<input bind:value={form.group_name} maxlength="50" placeholder="예) 열매공동체, 중고등부" /></label>
         {:else}
           <label class="check"><input type="checkbox" bind:checked={form.remember} /> 로그인 유지 (30일)</label>
         {/if}
