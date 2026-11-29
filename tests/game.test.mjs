@@ -111,7 +111,7 @@ await step('일차 열매는 하루 3개까지', async () => {
   assert.equal((await a.get('/game/basket')).earned, 4); // 일차 3 + 보너스 1
 });
 
-await step('학습 길과 요약', async () => {
+await step('통독 길과 요약', async () => {
   const home = await a.get('/game/home');
   assert.equal(home.streak, 7);
   assert.equal(home.read_today, true);

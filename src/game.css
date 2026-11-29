@@ -57,7 +57,7 @@ img.buddy { filter: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-sh
 .moment p { margin: 0 0 10px; font-family: var(--game); font-size: 19px; line-height: 1.4; }
 .moment.sun { background: #ffe9a8; } .moment.red { background: #ffd5d0; } .moment.blue { background: #d4e9ff; } .moment.green { background: #d9f2c4; }
 
-/* 학습 길 */
+/* 통독 길 */
 .gdate { margin: 4px 0 12px; font-family: var(--game); font-size: 18px; }
 .banner { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 16px; padding: 12px 16px; border: 2px solid var(--ink-line); border-radius: 18px; background: #257f37; color: #fff; box-shadow: 0 5px 0 var(--ink-line); }
 .banner b { display: block; font-family: var(--game); font-weight: 400; font-size: 20px; }

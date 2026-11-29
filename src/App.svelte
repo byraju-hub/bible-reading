@@ -27,7 +27,7 @@
   const character = $derived(isCharacter());
   const TABS = $derived(character
     ? [
-      { page: '', label: '학습 길', icon: 'path' },
+      { page: '', label: '통독 길', icon: 'path' },
       { page: 'bible', label: '성경', icon: 'book' },
       { page: 'basket', label: '바구니', icon: 'basket' },
       { page: 'together', label: '함께', icon: 'people' },

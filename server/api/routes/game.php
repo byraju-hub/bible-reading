@@ -1,5 +1,5 @@
 <?php
-// 캐릭터 버전 화면: 학습 길, 연속 기록, 바구니, 선물, 함께, 시상 현황, 캐릭터 그림
+// 캐릭터 버전 화면: 통독 길, 연속 기록, 바구니, 선물, 함께, 시상 현황, 캐릭터 그림
 
 function visible_name($u)
 {
@@ -12,7 +12,7 @@ function shows_activity(array $u)
     return ($p['public'] ?? true) !== false;
 }
 
-/** 학습 길: 지금 읽을 일차 앞뒤의 칸 */
+/** 통독 길: 지금 읽을 일차 앞뒤의 칸 */
 function path_window(array $e, array $plan, array $s, array $marks, $center)
 {
     $items = enrollment_items($e, $plan);
