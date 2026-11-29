@@ -1,3 +1,4 @@
+{
 // 체험용 본문: 함께 배포하는 개역한글(1961)과 WEB 시편 23편 (bible/ 과 같은 글자)
 const PSALM = [
   ["여호와는 나의 목자시니 내가 부족함이 없으리로다", "A Psalm by David. The LORD is my shepherd; I shall lack nothing."],
@@ -70,3 +71,4 @@ $('readbtn').addEventListener('click', (e) => {
   cells.children[22].classList.toggle('read', on);
   $('psalm-count').textContent = `시편 150편 중 ${on ? 23 : 22}편 읽음`;
 });
+}

@@ -1,3 +1,4 @@
+{
 const { FRUITS, MESSAGES } = window.GAME;
 const $ = (id) => document.getElementById(id);
 const icon = (i, size) => `<svg width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">${FRUITS[i].svg}</svg>`;
@@ -59,3 +60,4 @@ $('gift').addEventListener('click', () => {
   say('love', `하준에게 ${FRUITS[i].name} 열매가 도착했어요. “${MESSAGES[0]}”`);
 });
 render();
+}

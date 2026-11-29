@@ -1,7 +1,6 @@
-/* 캐릭터 버전 소개: 과수원의 연두, 앱과 같은 굵은 테두리와 둥근 글꼴 */
-body.character { --paper: #f1f8e9; --page: #fffdf6; --ink: #1d2b3a; --ink-2: #3c4c5d; --muted: #5f6e7d; --line: rgb(29 43 58 / 0.14); --accent: #1f7a34; --accent-down: #17602a; --leaf: #2f9e44; --pink: #d63a5e; --sun: #ffc933; --game: "Jua", var(--sans); }
-.character h1, .character h2, .character h3 { font-family: var(--game); font-weight: 400; letter-spacing: 0; }
-.character .top nav { gap: 20px; }
+/* 캐릭터 버전 구역: 과수원의 연두, 앱과 같은 굵은 테두리와 둥근 글꼴 */
+.zone-char { background: #f1f8e9; color: #1d2b3a; scroll-margin-top: 60px; --paper: #f1f8e9; --page: #fffdf6; --ink: #1d2b3a; --ink-2: #3c4c5d; --muted: #5f6e7d; --line: rgb(29 43 58 / 0.14); --accent: #1f7a34; --accent-down: #17602a; --leaf: #2f9e44; --pink: #d63a5e; --sun: #ffc933; --game: "Jua", var(--sans); }
+.zone-char h2, .zone-char h3 { font-family: var(--game); font-weight: 400; letter-spacing: 0; }
 
 .gbtn { display: inline-flex; align-items: center; justify-content: center; min-height: 54px; padding: 6px 26px; border: 2px solid var(--ink); border-radius: 16px; background: #257f37; color: #fff; box-shadow: 0 5px 0 var(--ink); font-family: var(--game); font-size: 19px; text-decoration: none; cursor: pointer; transition: transform 140ms var(--ease), box-shadow 140ms var(--ease); }
 .gbtn.white { background: #fff; color: var(--ink); }
@@ -9,13 +8,13 @@ body.character { --paper: #f1f8e9; --page: #fffdf6; --ink: #1d2b3a; --ink-2: #3c
 .gbtn:disabled { opacity: 0.45; cursor: default; }
 .gbtn:not(:disabled):active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
 
-.character .phone { margin: 0; padding: 6px; background: var(--ink); border-radius: 34px; box-shadow: 0 8px 0 rgb(29 43 58 / 0.18); }
-.character .phone img { width: 100%; border-radius: 28px; }
+.zone-char .phone { margin: 0; padding: 6px; background: var(--ink); border-radius: 34px; box-shadow: 0 8px 0 rgb(29 43 58 / 0.18); }
+.zone-char .phone img { width: 100%; border-radius: 28px; }
 
 .c-hero { padding: 64px 0 88px; background: #d9f2c4; border-bottom: 2px solid var(--ink); }
 .c-hero-in { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 48px; align-items: center; }
-.c-hero h1 { font-size: clamp(48px, 7.4vw, 88px); line-height: 1.18; }
-.c-hero p { max-width: 26em; margin: 20px 0 32px; color: var(--ink-2); font-size: 18px; }
+.c-hero h2 { font-size: clamp(48px, 7.4vw, 88px); line-height: 1.18; }
+.c-hero-text > p:not(.zone-name) { max-width: 26em; margin: 20px 0 32px; color: var(--ink-2); font-size: 18px; }
 .c-hero-art { position: relative; justify-self: center; width: 320px; }
 .sticker { position: absolute; filter: drop-shadow(3px 0 0 #fff) drop-shadow(-3px 0 0 #fff) drop-shadow(0 -3px 0 #fff) drop-shadow(0 8px 8px rgb(29 43 58 / 0.2)); }
 .sticker.peek { left: -112px; bottom: -34px; width: 210px; }
@@ -82,13 +81,11 @@ body.character { --paper: #f1f8e9; --page: #fffdf6; --ink: #1d2b3a; --ink-2: #3c
 .rules dt { font-family: var(--game); font-size: 19px; }
 .rules dd { color: var(--ink-2); font-size: 16px; }
 
-.character .desk { margin: 32px 0 0; width: min(820px, 100%); border: 2px solid var(--ink); border-radius: 20px; box-shadow: 0 8px 0 var(--ink); }
+.zone-char .desk { margin: 32px 0 0; width: min(820px, 100%); border: 2px solid var(--ink); border-radius: 20px; box-shadow: 0 8px 0 var(--ink); }
 .prizes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; width: min(820px, 100%); margin-top: 32px; }
 .prizes li { padding: 16px; border: 2px solid var(--ink); border-radius: 18px; background: #fff; color: var(--ink-2); font-size: 15px; }
 .prizes b { display: block; color: var(--ink); font-family: var(--game); font-weight: 400; font-size: 19px; }
-.character .close { padding-top: 112px; }
-.character .close img { width: 180px; height: auto; }
-.character .close .note { max-width: 38em; margin-top: 24px; }
+.photo-note { max-width: 44em; padding-block: 64px 72px; color: var(--muted); font-size: 13.5px; text-align: center; }
 
 @media (max-width: 1000px) { .nine { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 @media (max-width: 900px) {
