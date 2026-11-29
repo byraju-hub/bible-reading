@@ -51,6 +51,11 @@ section[id] { scroll-margin-top: 64px; }
 .top nav { display: flex; gap: 28px; }
 .top nav a { color: var(--ink-2); font-size: 14.5px; text-decoration: none; transition: color 160ms ease; }
 
+/* 버전 바꾸기 */
+.vswitch { display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: rgb(34 26 31 / 0.08); }
+.vswitch a { display: flex; align-items: center; min-height: 34px; padding: 0 14px; border-radius: 9px; color: var(--ink-2); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; transition: background-color 160ms ease, color 160ms ease; }
+.vswitch a[aria-current] { background: var(--ink); color: var(--page); }
+
 /* 첫 화면: 빛 위에 제목, 아래는 책 */
 .hero { position: relative; height: clamp(620px, calc(100svh - 60px), 900px); overflow: hidden; background: var(--night); }
 .hero picture, .hero img { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -63,6 +68,29 @@ section[id] { scroll-margin-top: 64px; }
 .hero-text > :nth-child(2) { transition-delay: 70ms; }
 .hero-text > :nth-child(3) { transition-delay: 140ms; }
 @starting-style { .hero-text > * { opacity: 0; transform: translateY(10px); } }
+
+/* 시작 페이지: 사진 아래쪽에 두 버전 카드가 걸친다 */
+.hero.start { height: clamp(460px, calc(100svh - 240px), 680px); }
+.choose { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: -150px; padding-bottom: 96px; }
+.pick { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 24px; padding: 20px 24px 0 20px; overflow: hidden; border-radius: 20px; background: var(--page); color: var(--ink); box-shadow: 0 24px 60px -24px rgb(20 8 18 / 0.5), 0 0 0 1px var(--line); text-decoration: none; transition: transform 200ms var(--ease); }
+.pick:active { transform: scale(0.99); }
+.pick .shot { height: 230px; overflow: hidden; border-radius: 18px 18px 0 0; border: 5px solid var(--night); border-bottom: 0; }
+.pick .shot img { width: 100%; }
+.pick .words { display: flex; flex-direction: column; gap: 10px; padding: 6px 0 20px; }
+.pick b { font-family: var(--serif); font-weight: 600; font-size: 26px; }
+.pick .words span { color: var(--ink-2); font-size: 15.5px; }
+.pick em { align-self: start; margin-top: auto; padding: 8px 18px; border-radius: 10px; background: var(--accent); color: #fff; font-style: normal; font-weight: 600; font-size: 15px; }
+.char-pick { background: #eef8e4; }
+.char-pick .shot { border-color: #1d2b3a; }
+.char-pick em { background: #257f37; }
+.both { grid-column: 1 / -1; justify-self: center; max-width: 36em; margin-top: 8px; color: var(--ink-2); font-size: 15px; text-align: center; }
+
+/* 버전별 페이지의 머리 */
+.page-head { padding-block: 72px 40px; }
+.page-head h1 { font-size: clamp(38px, 5.2vw, 60px); line-height: 1.25; letter-spacing: -0.03em; }
+.page-head p { margin-top: 16px; color: var(--ink-2); }
+.demo.flat .reader { margin-top: 0; }
+.demo.flat .demo-say { padding-top: 0; }
 
 /* 읽어 보기: 본문 카드가 사진 아래쪽으로 올라온다 */
 .demo { position: relative; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 56px; align-items: start; padding-bottom: 120px; }
@@ -204,7 +232,9 @@ details[open] p { transition: opacity 220ms var(--ease), transform 220ms var(--e
 @media (max-width: 900px) {
   .top nav { display: none; }
   .demo { grid-template-columns: minmax(0, 1fr); gap: 48px; padding-bottom: 80px; }
+  .choose { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: -110px; padding-bottom: 72px; }
   .demo .reader { order: -1; margin-top: -120px; }
+  .demo.flat .reader { order: 0; margin-top: 0; }
   .demo-say { padding-top: 0; }
   .map { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   canvas { height: 380px; }
@@ -234,6 +264,15 @@ details[open] p { transition: opacity 220ms var(--ease), transform 220ms var(--e
   .mobile { padding: 24px 14px; }
   .devices section { padding: 20px 16px; }
   .cells { grid-template-columns: repeat(25, minmax(0, 1fr)); gap: 2px; }
+  .top-in { gap: 8px; }
+  .top .gh, .top .brand span { display: none; }
+  .vswitch a { padding: 0 11px; font-size: 13px; }
+  .hero.start { height: 520px; }
+  .pick { grid-template-columns: 104px minmax(0, 1fr); gap: 16px; padding: 14px 16px 0 14px; }
+  .pick .shot { height: 210px; border-width: 4px; }
+  .pick b { font-size: 21px; }
+  .pick .words span { font-size: 14px; }
+  .page-head { padding-block: 40px 24px; }
   .pens { gap: 8px; }
   .pens span { width: 100%; }
   .pen { width: 36px; height: 36px; }
