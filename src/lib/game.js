@@ -27,6 +27,11 @@ export const FRUITS = [
 ];
 
 /** 번호는 서버에 저장된다 */
+/** 함께 읽는 사람의 오늘 상태(보이지 않기로 한 회원은 빈 값) */
+export const memberState = (m) =>
+  m.state === 'behind' ? `${m.behind}일 밀림`
+    : { done: '오늘 완료', wait: '오늘 아직', finish: '완주', rest: '쉬는 날', before: '시작 전' }[m.state] ?? '';
+
 export const MESSAGES = ['힘내요, 같이 가요!', '오늘도 잘했어요', '기도하고 있어요', '축하해요!'];
 
 export const MOODS = [

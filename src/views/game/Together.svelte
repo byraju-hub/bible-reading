@@ -3,22 +3,22 @@
   import { get } from '../../lib/api.js';
   import { ago } from '../../lib/dates.js';
   import { app } from '../../lib/state.svelte.js';
-  import { FRUITS } from '../../lib/game.js';
+  import { FRUITS, memberState } from '../../lib/game.js';
   import Buddy from '../../components/Buddy.svelte';
   import Fruit from '../../components/Fruit.svelte';
 
+  let { id = 0 } = $props();
   let data = $state(null);
   let error = $state('');
   async function load(g) {
     try { data = await get('/game/together', g ? { g } : undefined); } catch (e) { error = e.message; }
   }
-  onMount(() => load());
+  onMount(() => load(id));
 
   const percent = $derived(data?.goal ? Math.min(100, (data.week / data.goal) * 100) : 0);
   const me = $derived(data?.members?.find((m) => m.me)?.id);
   const when = (at) => (at.endsWith('00:00:00') ? '' : ago(at, app.today));
   const send = (to, m) => `#/gift?to=${to}&m=${m}&g=${data.group.id}`;
-  const STATE = { done: '오늘 완료', wait: '아직', behind: '' };
 </script>
 
 <h1>함께 통독</h1>
@@ -44,8 +44,8 @@
     {#each data.members as m (m.id)}
       <li>
         <i style="--h:{(m.id * 67) % 360}">{m.name.slice(-2, -1) || m.name[0]}</i>
-        <span><b>{m.name}{m.me ? ' (나)' : ''}</b><small>{m.state === 'behind' ? `${m.behind}일 밀림` : STATE[m.state] ?? ''}</small></span>
-        {#if !m.me}<a class="mini" href={send(m.id, m.state === 'done' ? 1 : 0)}>선물</a>{/if}
+        <span><b>{m.name}{m.me ? ' (나)' : ''}</b><small>{m.state ? `${memberState(m)} · 진도 ${m.percent}% · 연속 ${m.streak}일` : ''}</small></span>
+        {#if !m.me}<a class="mini" href={send(m.id, m.state === 'finish' ? 3 : m.state === 'done' ? 1 : 0)}>선물</a>{/if}
       </li>
     {/each}
   </ul>

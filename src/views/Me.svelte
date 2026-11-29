@@ -49,7 +49,7 @@
   </div>
   <p class="muted small gap">언제든 바꿀 수 있어요. 읽음 기록과 열매는 두 버전이 함께 씁니다.</p>
   <label class="check"><input type="checkbox" checked={prefs().public} onchange={(e) => savePrefs({ public: e.target.checked })} />함께 읽는 사람에게 내 진행 상황과 소식 보이기</label>
-  <p class="muted small">공동 통독의 캐릭터 버전 ‘함께’ 화면에 적용됩니다. 끄면 이름만 보입니다. 관리자는 항상 볼 수 있어요.</p>
+  <p class="muted small">같은 공동 통독의 참여자 현황에 적용됩니다. 끄면 이름만 보입니다. 관리자는 항상 볼 수 있어요.</p>
   {#if prefs().mode === 'character'}
     <label class="check"><input type="checkbox" checked={prefs().celebrate} onchange={(e) => savePrefs({ celebrate: e.target.checked })} />축하 애니메이션</label>
     <label class="check"><input type="checkbox" checked={prefs().sound} onchange={(e) => savePrefs({ sound: e.target.checked })} />효과음</label>
