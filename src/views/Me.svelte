@@ -82,7 +82,7 @@
   <p class="muted small">아이디 {app.user.username}</p>
   <form onsubmit={saveProfile}>
     <label class="inp">이름<input bind:value={profile.name} required maxlength="50" /></label>
-    <label class="inp">소속<input bind:value={profile.group_name} maxlength="50" /></label>
+    <label class="inp">소속<input bind:value={profile.group_name} maxlength="50" placeholder="예) 열매공동체, 중고등부" /></label>
     <label class="inp">이메일 (선택)<input type="email" bind:value={profile.email} maxlength="100" /></label>
     <button class="btn block">저장</button>
   </form>
