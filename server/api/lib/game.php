@@ -1,10 +1,12 @@
 <?php
 // 캐릭터 버전: 연속 기록, 과일 열매(토큰), 캐릭터 그림.
-// 열매는 어느 화면 버전을 쓰든 쌓인다. 하루 분량(통독표의 한 일차)을 마치면 1개(하루 최대 3개),
-// 7일 연속이 될 때마다 보너스 1개. 읽음을 취소하면 회수하고, 다시 마치면 같은 열매가 돌아온다.
+// 열매는 어느 화면 버전을 쓰든 쌓인다. 하루 분량(통독표의 한 일차)을 오후 2시 전에 마치면 2개,
+// 그 뒤 자정까지는 1개(열매를 받는 분량은 하루 3일치까지), 7일 연속이 될 때마다 보너스 1개.
+// 읽음을 취소하면 회수하고, 다시 마치면 처음 받은 열매가 그 개수대로 돌아온다.
 
 define('BR_FRUITS', 9);          // 성령의 열매 9가지 (0~8)
-define('BR_DAY_TOKEN_CAP', 3);   // 하루에 일차 완료로 받는 최대 개수
+define('BR_DAY_TOKEN_CAP', 3);   // 하루에 열매를 받는 최대 분량(일차) 수
+define('BR_EARLY_BEFORE', '14:00:00'); // 이 시각 전에 마치면 덤 1개(사이트 시간대)
 define('BR_BONUS_EVERY', 7);
 define('BR_GIFT_MESSAGES', 4);
 define('BR_MOODS', ['point', 'peek', 'wait', 'rocket', 'crown', 'love', 'shock', 'cry', 'wonder']);
@@ -100,14 +102,14 @@ function settle_tokens($userId, $book, $ch, array $before)
     $cycle = token_cycle($userId);
     $kindsBefore = fruit_kinds($userId);
     // 1) 더는 다 읽은 상태가 아닌 일차의 열매는 회수
-    foreach (rows("SELECT id, items FROM br_tokens WHERE user_id=? AND kind='day' AND active=1 AND cycle=?", [$userId, $cycle]) as $t) {
+    foreach (rows("SELECT id, items FROM br_tokens WHERE user_id=? AND kind IN ('day','early') AND active=1 AND cycle=?", [$userId, $cycle]) as $t) {
         $items = array_map(function ($s) {
             [$b, $c, $r, $f, $z] = array_map('intval', explode('.', $s));
             return [$b, $c, $f, $z, '', $r];
         }, explode(',', $t['items']));
         if (!all_done($after, $items)) q('UPDATE br_tokens SET active=0 WHERE id=?', [$t['id']]);
     }
-    // 2) 이번에 다 읽게 된 일차마다 1개
+    // 2) 이번에 다 읽게 된 일차마다 1개, 이른 시각이면 덤 1개
     $earned = [];
     $capped = false;
     foreach (rows("SELECT * FROM br_enrollments WHERE user_id=? AND status IN ('active','paused','done')", [$userId]) as $e) {
@@ -119,8 +121,14 @@ function settle_tokens($userId, $book, $ch, array $before)
             $ref = token_ref($cycle, $plan['id'], $items);
             if (val('SELECT active FROM br_tokens WHERE user_id=? AND ref=?', [$userId, $ref])) continue;
             if (day_tokens_on($userId, today()) >= BR_DAY_TOKEN_CAP) { $capped = true; continue; }
-            $fruit = give_token($userId, $ref, 'day', items_text($items), $cycle);
-            if ($fruit !== null) $earned[] = ['fruit' => $fruit, 'kind' => 'day'];
+            // 다시 마친 분량은 지금 시각과 상관없이 처음 받은 개수대로
+            $again = (bool)val('SELECT 1 FROM br_tokens WHERE user_id=? AND ref=?', [$userId, $ref]);
+            $early = $again ? (bool)val('SELECT 1 FROM br_tokens WHERE user_id=? AND ref=?', [$userId, "$ref:2"])
+                : substr(now(), 11) < BR_EARLY_BEFORE;
+            foreach ($early ? ['day' => $ref, 'early' => "$ref:2"] : ['day' => $ref] as $kind => $r) {
+                $fruit = give_token($userId, $r, $kind, items_text($items), $cycle);
+                if ($fruit !== null) $earned[] = ['fruit' => $fruit, 'kind' => $kind];
+            }
         }
     }
     // 3) 연속 보너스: 오늘 받은 일차 열매가 있어야 한다

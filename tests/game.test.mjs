@@ -2,11 +2,22 @@
 // 먼저 `npm run stage && bash tests/env.sh start <폴더>` (새 DB). 지난 날짜 읽음은 DB 에 직접 넣는다.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { addDays, weekday } from '../src/lib/dates.js';
 
 const BASE = process.env.BR_URL || 'http://127.0.0.1:8090/';
 const sql = (text) => execFileSync(process.env.BR_MYSQL || 'C:/xampp/mysql/bin/mysql.exe',
   ['-uroot', '-proot', '-P3307', '-h127.0.0.1', '-N', 'br_test', '-e', text], { encoding: 'utf8' });
+
+// 열매 개수는 읽은 시각에 따라 달라서, 시험 서버의 시간대를 바꿔 원하는 시각으로 맞춘다
+const CONFIG = new URL('../build/br/api/config.php', import.meta.url);
+const setHour = (hour) => {
+  let offset = (hour - new Date().getUTCHours() + 24) % 24;
+  if (offset > 14) offset -= 24;
+  const zone = `Etc/GMT${offset > 0 ? '-' : '+'}${Math.abs(offset)}`; // 부호가 반대다
+  writeFileSync(CONFIG, readFileSync(CONFIG, 'utf8').replace(/'timezone' => '[^']*'/, `'timezone' => '${zone}'`));
+};
+setHour(18);
 
 class Client {
   cookie = '';
@@ -235,6 +246,33 @@ await step('처음부터 다시 읽어도 모은 열매는 남고, 같은 분량
   assert.equal((await a.get('/game/basket')).earned, kept);
   sql(`UPDATE br_tokens SET earn_date='${addDays(today, -1)}' WHERE user_id=${aid}`); // 하루 한도를 비운다
   assert.ok((await readDay(a, ea, 1)).earned.some((x) => x.kind === 'day'));
+});
+
+await step('오후 2시 전에 마치면 2개, 그 뒤에는 1개. 다시 마치면 처음 개수대로', async () => {
+  const d = new Client();
+  await d.post('/auth/join', { username: 'earlybird', name: '이른새', password: 'password-1' });
+  const plan = (await d.get('/plans')).plans.find((p) => p.slug === 'd90');
+  setHour(13);
+  const e = (await d.post('/enroll', { plan_id: plan.id })).id;
+  const early = await readDay(d, e, 1);
+  assert.deepEqual(early.earned.map((x) => x.kind), ['day', 'early']);
+  assert.equal(early.last.reward.tokens, 2);
+  assert.equal((await toggle(d, e, 1, early.items[0], false)).reward.tokens, 0);
+  setHour(14);
+  assert.deepEqual((await toggle(d, e, 1, early.items[0], true)).reward.earned, early.earned);
+  const late = await readDay(d, e, 2);
+  assert.deepEqual(late.earned.map((x) => x.kind), ['day']);
+  await toggle(d, e, 2, late.items[0], false);
+  setHour(9);
+  assert.deepEqual((await toggle(d, e, 2, late.items[0], true)).reward.earned, late.earned);
+  // 한도는 분량 수: 세 번째 분량도 2개, 네 번째는 없다
+  setHour(13);
+  sql("UPDATE br_tokens t JOIN br_users u ON u.id=t.user_id SET t.earn_date='" + (await d.get('/auth/me')).today + "' WHERE u.username='earlybird'");
+  assert.equal((await readDay(d, e, 3)).earned.length, 2);
+  const four = await readDay(d, e, 4);
+  assert.deepEqual([four.earned.length, four.last.reward.capped], [0, true]);
+  assert.equal((await d.get('/game/basket')).earned, 5);
+  setHour(18);
 });
 
 await step('캐릭터 그림: 관리자만 올리고 회원만 본다', async () => {

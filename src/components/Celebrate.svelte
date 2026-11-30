@@ -28,7 +28,7 @@
     {#each reward.earned as x}
       <div class="reward">
         <Fruit id={x.fruit} size={60} />
-        <div><b>{FRUITS[x.fruit].name} 열매 +1</b><span>{x.kind === 'bonus' ? `${reward.streak}일 연속 보너스` : `${FRUITS[x.fruit].fruit}를 담았어요`}</span></div>
+        <div><b>{FRUITS[x.fruit].name} 열매 +1</b><span>{x.kind === 'bonus' ? `${reward.streak}일 연속 보너스` : x.kind === 'early' ? '오후 2시 전에 읽은 덤' : `${FRUITS[x.fruit].fruit}를 담았어요`}</span></div>
       </div>
     {/each}
     {#if reward.collected}<p class="lead">아홉 가지 성령의 열매를 모두 모았어요!</p>{/if}
