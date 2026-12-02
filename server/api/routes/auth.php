@@ -8,7 +8,12 @@ function public_user(array $u)
 }
 function site_info()
 {
-    return ['site_name' => setting('site_name', '성경통독'), 'join_mode' => setting('join_mode', 'open'), 'notice' => setting('notice', '')];
+    $site = ['site_name' => setting('site_name', '성경통독'), 'join_mode' => setting('join_mode', 'open'), 'notice' => setting('notice', '')];
+    // 통합 로그인(raju-auth)을 쓰면 로그인·가입·비밀번호는 그쪽에서 한다
+    if (raju_enabled()) {
+        $site['raju'] = ['login_url' => 'api/index.php?r=/auth/sso', 'logout_url' => raju_client()->logoutUrl(), 'account_url' => raju_client()->homeUrl()];
+    }
+    return $site;
 }
 function check_password_rule($pw)
 {
@@ -45,7 +50,43 @@ route('GET', '/auth/me', function () {
     return ['user' => $u ? public_user($u) : null, 'site' => site_info(), 'bible' => bible_info(), 'characters' => character_info(), 'today' => today()];
 }, 'public');
 
+/** 통합 로그인을 쓰는 동안 이 프로그램의 자체 로그인·가입·비밀번호 변경은 막는다 */
+function refuse_local_auth()
+{
+    if (raju_enabled()) throw new ApiError('로그인은 교회 통합 로그인에서 합니다.', 410, 'use_sso');
+}
+
+/** 통합 로그인 화면으로 보낸다 (이미 로그인되어 있으면 바로 입장권을 받아 돌아온다) */
+route('GET', '/auth/sso', function () {
+    if (!raju_enabled()) throw new ApiError('통합 로그인을 쓰지 않습니다.', 404, 'not_found');
+    header('Location: ' . raju_client()->loginUrl(raju_home()), true, 303);
+    return false;
+}, 'public');
+
+/** raju-auth 가 보낸 1회용 입장권(30초)을 받아 이 프로그램의 세션을 만든다 */
+route('GET', '/auth/callback', function () {
+    if (!raju_enabled()) throw new ApiError('통합 로그인을 쓰지 않습니다.', 404, 'not_found');
+    migrate();
+    $ra = raju_client();
+    $r = $ra->redeem((string)($_GET['t'] ?? ''));
+    if (!$r['ok']) {
+        header('Location: ' . raju_home() . '#/login', true, 303);
+        return false;
+    }
+    $check = $ra->check($r['state'], 0, raju_home());
+    if (!$check['ok'] || !empty($check['account']['is_demo'])) {
+        header('Location: ' . raju_home() . '#/login', true, 303);
+        return false;
+    }
+    $u = raju_sync_user($check['account']);
+    login_session($u, true);
+    $_SESSION['raju_auth'] = $r['state'];
+    header('Location: ' . $ra->safeReturn((string)($_GET['ret'] ?? '')), true, 303);
+    return false;
+}, 'public');
+
 route('POST', '/auth/login', function () {
+    refuse_local_auth();
     $username = mb_strtolower(str_input('username', 50));
     $ip = client_ip();
     $key = "$ip|$username";
@@ -66,6 +107,7 @@ route('POST', '/auth/login', function () {
 }, 'public');
 
 route('POST', '/auth/join', function () {
+    refuse_local_auth();
     $mode = setting('join_mode', 'open');
     if ($mode === 'closed') throw new ApiError('지금은 가입을 받지 않습니다.', 403);
     $ip = client_ip();
@@ -97,6 +139,7 @@ route('POST', '/auth/logout', function () {
 }, 'public');
 
 route('POST', '/auth/password', function () {
+    refuse_local_auth();
     $u = current_user();
     if (!password_verify((string)input('current', ''), $u['password_hash'])) throw new ApiError('현재 비밀번호가 맞지 않습니다.', 422);
     $new = (string)input('password', '');

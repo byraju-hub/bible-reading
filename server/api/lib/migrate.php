@@ -1,7 +1,7 @@
 <?php
 // 이미 설치한 DB 를 새 구조로 올린다. 여러 번 실행해도 안전하다.
 
-define('BR_SCHEMA', 3);
+define('BR_SCHEMA', 4);
 
 function add_column($table, $column)
 {
@@ -115,6 +115,15 @@ function migrate()
   INDEX (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
         add_column('br_groups', 'week_goal INT UNSIGNED NOT NULL DEFAULT 0');
+    }
+    if ($v < 4) {
+        // 4: raju-auth(통합 로그인) 계정과 이어 주는 칸
+        add_column('br_users', 'account_id INT UNSIGNED NULL');
+        try {
+            db()->exec('ALTER TABLE br_users ADD UNIQUE KEY br_users_account (account_id)');
+        } catch (PDOException $e) {
+            if (($e->errorInfo[1] ?? 0) !== 1061) throw $e; // 이미 있는 키
+        }
     }
     set_setting('schema_version', (string)BR_SCHEMA);
 }

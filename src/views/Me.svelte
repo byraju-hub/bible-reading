@@ -79,15 +79,20 @@
 
 <section class="card pad">
   <h2>프로필</h2>
-  <p class="muted small">아이디 {app.user.username}</p>
+  {#if app.site.raju}
+    <p class="muted small">교회 통합 로그인 계정입니다. 이름과 비밀번호는 <a href={app.site.raju.account_url}>내 계정</a>에서 바꿉니다.</p>
+  {:else}
+    <p class="muted small">아이디 {app.user.username}</p>
+  {/if}
   <form onsubmit={saveProfile}>
-    <label class="inp">이름<input bind:value={profile.name} required maxlength="50" /></label>
+    <label class="inp">이름<input bind:value={profile.name} required maxlength="50" readonly={!!app.site.raju} /></label>
     <label class="inp">소속<input bind:value={profile.group_name} maxlength="50" placeholder="예) 열매공동체, 중고등부" /></label>
     <label class="inp">이메일 (선택)<input type="email" bind:value={profile.email} maxlength="100" /></label>
     <button class="btn block">저장</button>
   </form>
 </section>
 
+{#if !app.site.raju}
 <section class="card pad">
   <h2>비밀번호 바꾸기</h2>
   <form onsubmit={changePassword}>
@@ -97,5 +102,6 @@
     <button class="btn ghost block">비밀번호 바꾸기</button>
   </form>
 </section>
+{/if}
 
 <button class="btn ghost block" onclick={out}>로그아웃</button>

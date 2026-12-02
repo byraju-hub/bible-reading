@@ -11,9 +11,11 @@ CREATE TABLE IF NOT EXISTS br_users (
   role VARCHAR(10) NOT NULL DEFAULT 'member',
   status VARCHAR(10) NOT NULL DEFAULT 'active',
   prefs TEXT NULL,
+  account_id INT UNSIGNED NULL,
   session_epoch INT NOT NULL DEFAULT 0,
   created_at DATETIME NOT NULL,
-  last_login_at DATETIME NULL
+  last_login_at DATETIME NULL,
+  UNIQUE KEY br_users_account (account_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS br_settings (
