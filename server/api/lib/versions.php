@@ -1,5 +1,5 @@
 <?php
-// 역본: data/bible/{code}/ 에 본문이 있는 것만 쓴다.
+// 역본: 본문 폴더({code}/ )에 본문이 있는 것만 쓴다.
 
 function br_version_list()
 {
@@ -17,7 +17,7 @@ function available_versions()
     static $found = null;
     if ($found === null) {
         $found = array_filter(br_version_list(), function ($code) {
-            return is_file(BR_DATA . "/bible/$code/1.json");
+            return is_file(br_bible_dir() . "/$code/1.json");
         }, ARRAY_FILTER_USE_KEY);
     }
     return $found;

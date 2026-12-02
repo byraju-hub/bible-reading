@@ -8,6 +8,7 @@ require __DIR__ . '/lib/marks.php';
 require __DIR__ . '/lib/versions.php';
 require __DIR__ . '/lib/progress.php';
 require __DIR__ . '/lib/game.php';
+require __DIR__ . '/lib/raju.php';
 foreach (['auth', 'bible', 'cycles', 'highlights', 'notes', 'plans', 'reads', 'game', 'admin'] as $name) {
     require __DIR__ . "/routes/$name.php";
 }

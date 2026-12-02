@@ -73,7 +73,7 @@ try {
 // 본문: 올린 역본은 66권이 다 있어야 한다
 $missing = [];
 foreach (br_version_list() as $code => $v) {
-    $n = count(glob(BR_DATA . "/bible/$code/*.json") ?: []);
+    $n = count(glob(br_bible_dir() . "/$code/*.json") ?: []);
     if ($n > 0 && $n < 66) $missing[] = "{$v['name']} ($n/66권)";
 }
 if (!available_versions()) $missing[] = '모든 역본';

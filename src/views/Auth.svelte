@@ -43,7 +43,10 @@
   {:else}
     <h1>{#if mode === 'join'}회원가입{:else}말씀과 함께하는<br />하루를 시작해요{/if}</h1>
     <p class="muted">{app.site.site_name} · 로그인하면 읽은 곳이 저장됩니다.</p>
-    {#if mode === 'join' && app.site.join_mode === 'closed'}
+    {#if app.site.raju}
+      <a class="btn block" href={app.site.raju.login_url}>교회 통합 로그인으로 계속</a>
+      <p class="alt small">교회 홈페이지와 같은 계정으로 로그인합니다. 처음이면 그쪽에서 가입해 주세요.</p>
+    {:else if mode === 'join' && app.site.join_mode === 'closed'}
       <p class="msg err">지금은 가입을 받지 않습니다.</p>
     {:else}
       <form onsubmit={submit}>
@@ -68,6 +71,7 @@
         <button class="btn block" disabled={busy}>{mode === 'join' ? '가입하기' : '로그인'}</button>
       </form>
     {/if}
+    {#if !app.site.raju}
     <p class="alt">
       {#if mode === 'join'}
         이미 계정이 있나요? <a href="#/login">로그인</a>
@@ -76,6 +80,7 @@
       {/if}
     </p>
     <p class="alt small">비밀번호를 잊으면 관리자에게 초기화를 요청하세요.</p>
+    {/if}
   {/if}
   <Footer />
 </main>

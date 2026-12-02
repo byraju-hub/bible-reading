@@ -130,6 +130,8 @@ setUnauthorized(() => { if (app.user) forget(); });
 export async function logout() {
   await post('/auth/logout');
   await forget();
+  // 통합 로그인을 쓰면 그쪽에서도 로그아웃해야 다시 들어올 때 바로 로그인되지 않는다
+  if (app.site.raju) location.href = app.site.raju.logout_url;
 }
 
 let saving = 0;

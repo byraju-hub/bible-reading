@@ -22,7 +22,7 @@ route('GET', '/bible/chapter', function () {
     if (!isset(br_version_list()[$ver]) || $book < 1 || $book > 66 || $ch < 1 || $ch > chapter_count($book)) {
         throw new ApiError('없는 본문입니다.', 404);
     }
-    $file = BR_DATA . "/bible/$ver/$book.json";
+    $file = br_bible_dir() . "/$ver/$book.json";
     if (!is_file($file)) throw new ApiError('본문 자료가 서버에 없습니다.', 503, 'no_bible');
     $etag = '"' . $ver . '-' . $book . '-' . $ch . '-' . filemtime($file) . '"';
     session_write_close();

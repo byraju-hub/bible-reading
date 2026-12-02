@@ -6,6 +6,13 @@ define('BR_ROOT', dirname(__DIR__, 2));
 define('BR_DATA', BR_ROOT . '/data');
 define('BR_REMEMBER_DAYS', 30);
 
+/** 성경 본문 폴더. 기본은 data/bible. 다른 프로그램(스마트 주보 등)과 함께 쓰려면 config.php 의 bible_dir 에 그 폴더를 적는다. */
+function br_bible_dir()
+{
+    $d = cfg('bible_dir');
+    return $d ? rtrim((string)$d, '/' . chr(92)) : BR_DATA . '/bible';
+}
+
 class ApiError extends Exception
 {
     public $status;
@@ -152,6 +159,12 @@ function current_user()
     if (empty($_COOKIE['br_sid'])) return $user;
     start_session();
     $uid = $_SESSION['uid'] ?? 0;
+    if ($uid && function_exists('raju_enabled') && raju_enabled()) {
+        // 통합 로그인: 매 요청마다 raju-auth 에서 살아 있는지(허가·정지·로그아웃)를 확인한다
+        $u = raju_session_user();
+        if ($u && (int)$u['id'] === (int)$uid) $user = $u;
+        return $user;
+    }
     if ($uid) {
         $u = row('SELECT * FROM br_users WHERE id=?', [$uid]);
         if ($u && $u['status'] === 'active' && (int)$u['session_epoch'] === (int)($_SESSION['epoch'] ?? -1)) {
