@@ -45,7 +45,7 @@
     <p class="muted">{app.site.site_name} · 로그인하면 읽은 곳이 저장됩니다.</p>
     {#if app.site.raju}
       <a class="btn block" href={app.site.raju.login_url}>교회 통합 로그인으로 계속</a>
-      <p class="alt small">교회 홈페이지와 같은 계정으로 로그인합니다. 처음이면 그쪽에서 가입해 주세요.</p>
+      <p class="alt small">교회 홈페이지와 같은 계정으로 로그인합니다.<br />처음이면 그쪽에서 가입해 주세요.</p>
     {:else if mode === 'join' && app.site.join_mode === 'closed'}
       <p class="msg err">지금은 가입을 받지 않습니다.</p>
     {:else}
