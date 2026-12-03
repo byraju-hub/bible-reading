@@ -122,6 +122,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .auth { max-width: 380px; margin: 0 auto; padding: 48px 26px; }
 .auth .logo { width: 56px; height: 56px; border-radius: 15px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; margin-bottom: 22px; }
 .auth form { margin-top: 24px; }
+.auth .sitename { color: var(--accent); font-weight: 700; font-size: 1.12em; letter-spacing: -0.01em; }
 .auth .alt { text-align: center; margin-top: 18px; font-size: 14px; color: var(--muted); }
 .auth .alt.small { font-size: 12px; margin-top: 6px; }
 
