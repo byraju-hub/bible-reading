@@ -42,7 +42,7 @@
     <a class="btn block" href="#/login" onclick={() => (pending = false)}>로그인 화면으로</a>
   {:else}
     <h1>{#if mode === 'join'}회원가입{:else}말씀과 함께하는<br />하루를 시작해요{/if}</h1>
-    <p class="muted"><b class="sitename">{app.site.site_name}</b> · 로그인하면 읽은 곳이 저장됩니다.</p>
+    <p class="muted"><b class="sitename">{app.site.site_name}</b><br />로그인하면 읽은 곳이 저장됩니다.</p>
     {#if app.site.raju}
       <a class="btn block" href={app.site.raju.login_url}>교회 통합 로그인으로 계속</a>
       <p class="alt small">교회 홈페이지와 같은 계정으로 로그인합니다.<br />처음이면 그쪽에서 가입해 주세요.</p>
