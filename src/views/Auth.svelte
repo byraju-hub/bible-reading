@@ -82,5 +82,5 @@
     <p class="alt small">비밀번호를 잊으면 관리자에게 초기화를 요청하세요.</p>
     {/if}
   {/if}
-  <Footer />
+  <Footer bible={false} />
 </main>
