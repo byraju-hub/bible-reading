@@ -29,6 +29,34 @@ if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) {
   scrollTo(0, 0);
   check();
   for (const ms of [1200, 2500]) setTimeout(reset, ms);
+
+  // 진단: 화면 맨 위 왼쪽 모서리를 5번 빠르게 누르면 측정값을 띄웁니다. (다시 5번 누르면 닫힘)
+  let taps = [], box = null, timer = 0;
+  const show = () => {
+    const vv = visualViewport;
+    const r = (n) => Math.round(n * 10) / 10;
+    box.textContent = [
+      `scrollY ${r(scrollY)}`, `body.top ${r(document.body.getBoundingClientRect().top)}`,
+      `html.top ${r(document.documentElement.getBoundingClientRect().top)}`,
+      `vv.offsetTop ${r(vv?.offsetTop ?? 0)}`, `vv.h ${r(vv?.height ?? 0)}`,
+      `inner.h ${innerHeight}`, `screen.h ${screen.height}`,
+      `safe-top ${getComputedStyle(document.body, '::before').height}`,
+    ].join('\n');
+  };
+  addEventListener('touchstart', (e) => {
+    const t = e.touches[0];
+    if (t.clientY > 90 || t.clientX > 90) return;
+    const now = Date.now();
+    taps = taps.filter((x) => now - x < 2500).concat(now);
+    if (taps.length < 5) return;
+    taps = [];
+    if (box) { clearInterval(timer); box.remove(); box = null; return; }
+    box = document.createElement('pre');
+    box.style.cssText = 'position:fixed;left:8px;top:60px;z-index:99;margin:0;padding:8px 10px;background:#000c;color:#fff;font:12px/1.4 monospace;border-radius:8px;pointer-events:none';
+    document.body.append(box);
+    show();
+    timer = setInterval(show, 500);
+  }, { passive: true });
 }
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
