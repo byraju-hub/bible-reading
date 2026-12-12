@@ -57,7 +57,23 @@ export function applyLook() {
     else root.dataset.theme = p.theme;
   }
   root.style.setProperty('--verse-size', `${p.font}px`);
+  syncChrome(character, root.dataset.theme);
 }
+
+/**
+ * 상태 표시줄·시작 화면 색을 지금 배경색에 맞춘다. 색이 조금만 달라도 홈 화면 앱 위쪽이 흐려 보인다.
+ * 다음에 열 때는 인터넷 응답을 기다리기 전에 같은 색으로 시작하도록 index.html 이 이 값을 읽는다.
+ */
+function syncChrome(character, theme) {
+  const paper = getComputedStyle(document.documentElement).getPropertyValue('--paper').trim();
+  if (!paper) return;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', paper);
+  try { localStorage.setItem('br-look', JSON.stringify({ m: character ? 1 : 0, t: theme ?? '', c: paper })); } catch { /* 저장할 수 없어도 괜찮다 */ }
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+  const root = document.documentElement;
+  syncChrome(root.dataset.mode === 'character', root.dataset.theme);
+});
 
 function loadGameFont() {
   if (document.getElementById('game-font')) return;

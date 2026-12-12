@@ -33,7 +33,7 @@
 
 * { box-sizing: border-box; }
 /* 두 손가락 확대·두 번 눌러 확대를 막고 화면 이동만 허용 */
-html { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html { background: var(--paper); touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased; word-break: keep-all; overflow-wrap: anywhere; }
 h1, h2, h3, p { margin: 0 0 10px; }
 h1 { font-family: var(--serif); font-size: 24px; letter-spacing: -0.02em; line-height: 1.35; }
