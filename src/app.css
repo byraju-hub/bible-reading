@@ -56,7 +56,14 @@ button:disabled { opacity: 0.45; cursor: default; }
 .icon { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
 /* 틀 */
-.top { display: flex; align-items: center; gap: 6px; padding: calc(8px + env(safe-area-inset-top)) 14px 8px 20px; }
+/* 위쪽 안전 영역. 아이폰 홈 화면 앱에서 safe-area-inset-top 이 0 으로 잡히는 경우가 있어 최소 12px 을 확보하고,
+   그 높이만큼 고정 띠를 깔아 스크롤한 내용이 상태 표시줄 밑으로 비쳐 흐려 보이지 않게 한다 */
+:root { --safe-top: env(safe-area-inset-top, 0px); --band: var(--paper); }
+@media (display-mode: standalone) {
+  :root { --safe-top: max(env(safe-area-inset-top, 0px), 12px); }
+  body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-top); background: var(--band); z-index: 20; pointer-events: none; }
+}
+.top { display: flex; align-items: center; gap: 6px; padding: calc(8px + var(--safe-top)) 14px 8px 20px; }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; margin-right: auto; font-family: var(--serif); font-weight: 700; font-size: 18px; color: var(--ink); text-decoration: none; }
 .brand img { flex: none; border-radius: 7px; }
 .brand span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -69,7 +76,8 @@ button:disabled { opacity: 0.45; cursor: default; }
 .tabbar a[aria-current] { color: var(--accent); font-weight: 600; }
 @media (min-width: 860px) {
   .tabbar { display: none; }
-  .top { background: var(--card); border-bottom: 1px solid var(--line); padding: 12px 28px; margin-bottom: 18px; }
+  :root { --band: var(--card); }
+  .top { background: var(--card); border-bottom: 1px solid var(--line); padding: calc(12px + var(--safe-top)) 28px 12px; margin-bottom: 18px; }
   .topnav { display: flex; gap: 24px; margin-right: 18px; }
   .topnav a { display: flex; align-items: center; gap: 7px; min-height: 40px; color: var(--ink2); text-decoration: none; font-size: 14px; }
   .topnav a[aria-current] { color: var(--accent); font-weight: 600; }
