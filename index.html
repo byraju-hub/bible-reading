@@ -8,6 +8,17 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="성경통독">
   <title>성경통독</title>
+  <script>
+    // 지난번 화면 모양(캐릭터/일반, 밝기)과 상단 색으로 바로 시작한다. 늦게 바뀌면 홈 화면 앱 위쪽이 흐려 보인다.
+    try {
+      var look = JSON.parse(localStorage.getItem('br-look') || 'null');
+      if (look) {
+        if (look.m) document.documentElement.dataset.mode = 'character';
+        if (look.t) document.documentElement.dataset.theme = look.t;
+        if (look.c) document.querySelector('meta[name="theme-color"]').setAttribute('content', look.c);
+      }
+    } catch (e) {}
+  </script>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-180.png">
