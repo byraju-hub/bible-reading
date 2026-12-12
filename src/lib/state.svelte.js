@@ -1,7 +1,7 @@
 import { get, post, setUnauthorized } from './api.js';
 
 const ME_KEY = 'br-me';
-const PREF_DEFAULT = { font: 17, theme: 'system', mode: 'character', celebrate: true, sound: false, public: true };
+const PREF_DEFAULT = { font: 17, theme: 'system', mode: 'character', celebrate: true, sound: true, public: true };
 const BIBLE_DEFAULT = { base: 'kor61', versions: [] };
 
 export const app = $state({
