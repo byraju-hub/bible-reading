@@ -20,6 +20,7 @@ if (keep) {
 // 카카오톡 등 미리보기: 절대 주소가 필요한데 서버 주소는 공개 저장소에 두지 않으므로,
 // 환경 변수 BR_PUBLIC_URL(끝에 / 포함, 예: https://서버/br/)이 있을 때만 빌드 결과에 넣는다.
 const site = process.env.BR_PUBLIC_URL;
+if (!site) console.warn('※ BR_PUBLIC_URL 이 없어 카카오톡 공유 미리보기 정보가 빠집니다. 서버에 올릴 빌드라면 환경 변수를 지정하고 다시 실행하세요.');
 if (site) {
   const f = `${out}/index.html`;
   const og = [

@@ -121,7 +121,7 @@
   </section>
   <section class="card pad">
     <form onsubmit={setGoal}>
-      <label class="inp">주간 열매 목표 (캐릭터 버전 ‘함께’ 화면, 0이면 인원 × 5)<input type="number" name="goal" min="0" max="100000" inputmode="numeric" value={data.group.week_goal} /></label>
+      <label class="inp">주간 열매 목표 (캐릭터 버전 ‘함께’ 화면, 0이면 인원 × 8)<input type="number" name="goal" min="0" max="100000" inputmode="numeric" value={data.group.week_goal} /></label>
       <button class="btn ghost block">목표 저장</button>
     </form>
   </section>

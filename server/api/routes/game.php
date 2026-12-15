@@ -176,7 +176,7 @@ route('GET', '/game/together', function () {
     return ['groups' => array_map(function ($x) { return ['id' => (int)$x['id'], 'name' => $x['name']]; }, $groups),
         'group' => ['id' => (int)$g['id'], 'name' => $g['name']],
         'members' => array_values($members),
-        'week' => $week, 'goal' => (int)$g['week_goal'] ?: max(10, count($members) * 5),
+        'week' => $week, 'goal' => (int)$g['week_goal'] ?: max(10, count($members) * 8),
         'feed' => array_slice($feed, 0, 30), 'now' => now()];
 });
 
