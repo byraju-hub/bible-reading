@@ -40,11 +40,22 @@ export const MOODS = [
   ['wonder', '통독표 고르기 전·오류'],
 ];
 
+let audio = null;
+/** 소리 장치를 만들고 켠다. 화면을 누른 순간에 불러야 아이폰에서 나중에 소리가 난다 */
+export function unlockAudio() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    audio ??= new Ctx();
+    if (audio.state !== 'running') audio.resume();
+  } catch { /* 소리를 쓸 수 없음 */ }
+}
+
 /** 받은 직후의 짧은 소리. 소리를 못 내는 환경에서는 조용히 넘어간다 */
 export function chime() {
   try {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    const ctx = new Ctx();
+    unlockAudio();
+    const ctx = audio;
+    if (!ctx) return;
     [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
       const o = ctx.createOscillator();
       const g = ctx.createGain();
@@ -58,6 +69,5 @@ export function chime() {
       o.start(t);
       o.stop(t + 0.4);
     });
-    setTimeout(() => ctx.close(), 900);
   } catch { /* 소리를 쓸 수 없음 */ }
 }

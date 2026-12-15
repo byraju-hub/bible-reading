@@ -3,7 +3,7 @@
   python tools/deploy.py ls [서버경로]     # www 아래 목록
   python tools/deploy.py config            # api/config.php 를 만들어 올림(이미 있으면 그대로 둠)
   python tools/deploy.py upload [--dry]    # build/br 에서 바뀐 파일만 올리고 되받아 비교
-  python tools/deploy.py put 로컬 서버경로 / rm 서버경로
+  python tools/deploy.py put 로컬 www/br/… / rm 서버경로 / rmdir 서버경로
 
 접속 정보 파일 위치: 환경 변수 BR_DEPLOY_INFO
 """
@@ -82,6 +82,8 @@ def listing(path: str) -> list[str]:
 
 
 def put(local: Path, remote: str) -> None:
+    if not remote.startswith("www/"):
+        raise SystemExit(f"서버 경로는 www/ 로 시작해야 합니다(받은 값: {remote}). 엉뚱한 폴더에 올라가는 것을 막습니다.")
     must(curl(["ftp-create-dirs", f"upload-file = {quote(local.as_posix())}", f"url = {quote(url(remote))}"]), f"올리기 {remote}")
 
 
@@ -173,6 +175,8 @@ if __name__ == "__main__":
         upload("--dry" in args)
     elif args[:1] == ["put"] and len(args) == 3:
         put(Path(args[1]), args[2])
+    elif args[:1] == ["rmdir"] and len(args) == 2:
+        must(curl([f"quote = {quote('rmdir ' + args[1])}", f"url = {quote(url('www/'))}", "head"], tries=1), f"폴더 지우기 {args[1]}")
     elif args[:1] == ["rm"] and len(args) == 2:
         must(curl([f"quote = {quote('rm ' + args[1])}", f"url = {quote(url('www/'))}", "head"], tries=1), f"지우기 {args[1]}")
     else:

@@ -199,7 +199,7 @@ await step('함께: 참여자, 주간 목표, 소식, 숨기기', async () => {
   const t = await a.get('/game/together');
   assert.deepEqual(t.members.map((m) => m.name), ['김은혜', '이하준']);
   assert.equal(t.week, 4);
-  assert.equal(t.goal, 10);
+  assert.equal(t.goal, 16); // 인원 × 8 (최소 10)
   assert.ok(t.feed.some((f) => f.type === 'gift' && f.to === '이하준'));
   assert.ok(t.feed.some((f) => f.type === 'streak' && f.days === 7));
   assert.ok(t.feed.some((f) => f.type === 'idle' && f.name === '이하준' && f.days === 3));
