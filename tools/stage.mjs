@@ -1,5 +1,5 @@
 // 빌드 결과 + 서버 파일 + 본문 → build/br (cafe24 ~/www/br 에 그대로 올리는 모양)
-import { cpSync, rmSync, mkdirSync, existsSync } from 'node:fs';
+import { cpSync, rmSync, mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 const out = 'build/br';
 const keep = existsSync(`${out}/api/config.php`);
@@ -16,5 +16,19 @@ if (existsSync('characters')) cpSync('characters', `${out}/data/characters`, { r
 if (keep) {
   cpSync('build/config.keep.php', `${out}/api/config.php`);
   rmSync('build/config.keep.php');
+}
+// 카카오톡 등 미리보기: 절대 주소가 필요한데 서버 주소는 공개 저장소에 두지 않으므로,
+// 환경 변수 BR_PUBLIC_URL(끝에 / 포함, 예: https://서버/br/)이 있을 때만 빌드 결과에 넣는다.
+const site = process.env.BR_PUBLIC_URL;
+if (site) {
+  const f = `${out}/index.html`;
+  const og = [
+    ['og:type', 'website'], ['og:site_name', '성경통독'],
+    ['og:title', '성경통독 | 성경 한 권을 날마다, 함께'],
+    ['og:description', '읽고 열매를 받고, 서로 선물하며 함께 읽는 무료 성경 통독 프로그램'],
+    ['og:url', site], ['og:image', `${site}share.jpg`],
+    ['og:image:width', '1200'], ['og:image:height', '630'],
+  ].map(([k, v]) => `  <meta property="${k}" content="${v}">`).join('\n');
+  writeFileSync(f, readFileSync(f, 'utf8').replace('</head>', `${og}\n</head>`));
 }
 console.log(`→ ${out}`);
