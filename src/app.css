@@ -389,3 +389,10 @@ button:disabled { opacity: 0.45; cursor: default; }
 pre { background: var(--paper); border-radius: 10px; padding: 12px; font-size: 12px; overflow-x: auto; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* 관리자: 통독방에 회원 넣기, 가입 링크 */
+.pick { list-style: none; margin: 0 0 12px; padding: 0; max-height: 260px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+.pick li { padding: 8px 12px; border-bottom: 1px solid var(--line2); }
+.pick li:last-child { border-bottom: 0; }
+.linkbox { width: 100%; box-sizing: border-box; height: 44px; padding: 0 12px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--field); color: var(--ink); font-size: 13px; }
+.room-note { margin: 0 0 14px; padding: 10px 14px; border-radius: 12px; background: var(--accent-soft); color: var(--ink); font-size: 14px; }

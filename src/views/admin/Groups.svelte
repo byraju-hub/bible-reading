@@ -64,6 +64,42 @@
     saveCsv(`${data.group.name}_${app.today}.csv`, [['이름', '소속', '진도(%)', '읽은 장', '연속(일)', '마지막 읽음', '상태'],
       ...members.map((m) => [m.name, m.affiliation, m.percent, m.done, m.streak, m.last_read ?? '', status(m)[0]])]);
   }
+  // 회원 넣고 빼기, 가입 링크
+  let adding = $state(false);
+  let everyone = $state(null);
+  let query = $state('');
+  let picked = $state({});
+  const link = $derived(`${location.origin}${location.pathname}#/join?g=${id}`);
+  const inRoom = $derived(new Set((data?.members ?? []).map((m) => m.user_id)));
+  const candidates = $derived(
+    (everyone ?? []).filter((u) => u.status === 'active' && !inRoom.has(u.id)
+      && `${u.name} ${u.username} ${u.group_name}`.toLowerCase().includes(query.trim().toLowerCase())),
+  );
+  const pickedIds = $derived(Object.keys(picked).filter((k) => picked[k]).map(Number));
+  async function openAdd() {
+    adding = !adding;
+    if (adding && !everyone) {
+      try { everyone = (await get('/admin/users')).users; } catch (e) { toast(e.message); }
+    }
+  }
+  async function addMembers() {
+    try {
+      const r = await post('/admin/group/members', { id, add: pickedIds });
+      toast(r.skipped.length ? `${r.added}명을 넣었습니다. 못 넣은 사람: ${r.skipped.join(', ')}` : `${r.added}명을 넣었습니다.`);
+      picked = {};
+      await load();
+    } catch (err) { toast(err.message); }
+  }
+  async function removeMember(m) {
+    if (!confirm(`${m.name} 님을 이 통독방에서 뺄까요? 읽은 기록은 그대로 남고, 다시 넣으면 이어집니다.`)) return;
+    try {
+      await post('/admin/group/members', { id, remove: [m.user_id] });
+      await load();
+    } catch (err) { toast(err.message); }
+  }
+  async function copyLink() {
+    try { await navigator.clipboard.writeText(link); toast('가입 링크를 복사했습니다.'); } catch { toast('링크를 길게 눌러 복사하세요.'); }
+  }
   async function setGoal(e) {
     e.preventDefault();
     try {
@@ -104,7 +140,7 @@
   </div>
   <section class="card tbl-wrap">
     <table class="tbl">
-      <thead><tr><th>이름</th><th>소속</th><th>진도</th><th class="num">읽은 장</th><th class="num">연속</th><th>마지막 읽음</th><th>상태</th></tr></thead>
+      <thead><tr><th>이름</th><th>소속</th><th>진도</th><th class="num">읽은 장</th><th class="num">연속</th><th>마지막 읽음</th><th>상태</th><th></th></tr></thead>
       <tbody>
         {#each members as m (m.user_id)}
           <tr>
@@ -112,12 +148,43 @@
             <td><span class="bar"><i style="width:{m.percent}%"></i></span> {m.percent}%</td>
             <td class="num">{m.done.toLocaleString()}</td><td class="num">{m.streak}일</td>
             <td>{ago(m.last_read, app.today)}</td><td><span class="pill {status(m)[1]}">{status(m)[0]}</span></td>
+            <td><button class="linkbtn danger" onclick={() => removeMember(m)}>빼기</button></td>
           </tr>
         {:else}
-          <tr><td colspan="7" class="muted">해당하는 참여자가 없습니다.</td></tr>
+          <tr><td colspan="8" class="muted">해당하는 참여자가 없습니다.</td></tr>
         {/each}
       </tbody>
     </table>
+  </section>
+  <section class="card pad">
+    <h2>회원 넣기</h2>
+    <p class="muted small">이미 가입한 회원을 이 통독방에 넣습니다. 읽은 기록은 회원에게 속해서, 넣고 빼도 이어집니다.</p>
+    <button class="btn ghost block" onclick={openAdd}>{adding ? '닫기' : '회원 골라서 넣기'}</button>
+    {#if adding}
+      <label class="inp">찾기<input bind:value={query} placeholder="이름, 아이디, 소속" /></label>
+      {#if !everyone}
+        <p class="muted">불러오는 중…</p>
+      {:else}
+        <ul class="pick">
+          {#each candidates as u (u.id)}
+            <li><label class="check"><input type="checkbox" bind:checked={picked[u.id]} />{u.name}<span class="muted small"> {u.username}{u.group_name ? ` · ${u.group_name}` : ''}</span></label></li>
+          {:else}
+            <li class="muted">넣을 수 있는 회원이 없습니다.</li>
+          {/each}
+        </ul>
+        <button class="btn block" disabled={!pickedIds.length} onclick={addMembers}>{pickedIds.length}명 넣기</button>
+      {/if}
+    {/if}
+  </section>
+  <section class="card pad">
+    <h2>가입 링크</h2>
+    {#if data.group.is_open}
+      <p class="muted small">이 링크로 가입하면 이 통독방에 바로 들어옵니다. 이미 회원인 사람이 로그인한 채로 열어도 들어옵니다.</p>
+      <input class="linkbox" readonly value={link} onfocus={(e) => e.target.select()} aria-label="가입 링크" />
+      <button class="btn ghost block" onclick={copyLink}>링크 복사</button>
+    {:else}
+      <p class="muted small">모집을 마감한 통독방은 링크로 들어올 수 없습니다. 위에서 회원을 직접 넣거나 ‘다시 모집’을 누르세요.</p>
+    {/if}
   </section>
   <section class="card pad">
     <form onsubmit={setGoal}>

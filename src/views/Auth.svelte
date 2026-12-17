@@ -1,7 +1,9 @@
 <script>
   import { post } from '../lib/api.js';
   import { app, setUser } from '../lib/state.svelte.js';
-  import { go } from '../lib/router.svelte.js';
+  import { go, route } from '../lib/router.svelte.js';
+  import { onMount } from 'svelte';
+  import { get } from '../lib/api.js';
   import Icon from '../components/Icon.svelte';
   import Footer from '../components/Footer.svelte';
 
@@ -10,6 +12,13 @@
   let error = $state('');
   let busy = $state(false);
   let pending = $state(false);
+  // 통독방 가입 링크(#/join?g=번호)로 들어왔을 때
+  const roomId = Number(route.query.g ?? 0);
+  let room = $state(null);
+  onMount(async () => {
+    if (!roomId) return;
+    try { room = (await get('/rooms/public', { id: roomId })).room; } catch { room = null; }
+  });
 
   async function submit(e) {
     e.preventDefault();
@@ -24,7 +33,8 @@
       if (res.pending) pending = true;
       else {
         await setUser(res.user);
-        go(mode === 'join' ? '#/plans' : '#/', true);
+        // 통독방 링크로 들어왔다면 화면 틀(App)이 로그인 직후 그 방에 넣어 준다
+        go(mode === 'join' && !roomId ? '#/plans' : '#/', true);
       }
     } catch (err) {
       error = err.message;
@@ -43,6 +53,9 @@
   {:else}
     <h1>{#if mode === 'join'}회원가입{:else}말씀과 함께하는<br />하루를 시작해요{/if}</h1>
     <p class="muted"><b class="sitename">{app.site.site_name}</b><br />로그인하면 읽은 곳이 저장됩니다.</p>
+    {#if room}
+      <p class="room-note"><b>{room.name}</b> 통독방에 {mode === 'join' ? '가입하면 바로 함께 읽어요' : '들어갑니다'}.{room.description ? ` ${room.description}` : ''}</p>
+    {/if}
     {#if app.site.raju}
       <a class="btn block" href={app.site.raju.login_url}>교회 통합 로그인으로 계속</a>
       <p class="alt small">교회 홈페이지와 같은 계정으로 로그인합니다.<br />처음이면 그쪽에서 가입해 주세요.</p>
