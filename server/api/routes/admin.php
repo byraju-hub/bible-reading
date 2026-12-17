@@ -179,3 +179,52 @@ route('POST', '/admin/settings', function () {
     set_setting('notice', str_input('notice', 200));
     return site_info();
 }, 'admin');
+
+// ---------- 통독방(공동 통독)에 회원 넣고 빼기 ----------
+
+/** 회원을 공동 통독에 참여시킨다. 나갔거나 보관한 적이 있으면 읽은 기록을 이어서. 돌려주는 값: 'ok' | 'full' */
+function add_to_group($userId, array $g)
+{
+    $old = row('SELECT * FROM br_enrollments WHERE user_id=? AND group_id=? ORDER BY id DESC LIMIT 1', [$userId, $g['id']]);
+    if ($old) {
+        if (in_array($old['status'], ['removed', 'archived'], true)) q("UPDATE br_enrollments SET status='active', finished_at=NULL WHERE id=?", [$old['id']]);
+    } else {
+        if ((int)val("SELECT COUNT(*) FROM br_enrollments WHERE user_id=? AND status IN ('active','paused')", [$userId]) >= 10) return 'full';
+        q('INSERT INTO br_enrollments (user_id, plan_id, group_id, start_date, weekdays, pace, status, created_at) VALUES (?,?,?,?,?,?,?,?)',
+            [$userId, $g['plan_id'], $g['id'], $g['start_date'], $g['weekdays'], $g['pace'], 'active', now()]);
+    }
+    sync_statuses($userId); // 이미 다 읽은 범위면 바로 완주
+    return 'ok';
+}
+
+route('POST', '/admin/group/members', function () {
+    $g = row('SELECT * FROM br_groups WHERE id=?', [int_input('id')]);
+    if (!$g) throw new ApiError('없는 공동 통독입니다.', 404);
+    $ids = function ($key) {
+        $v = input($key, []);
+        if (!is_array($v) || count($v) > 500) throw new ApiError('잘못된 요청입니다.', 400);
+        return array_values(array_unique(array_filter(array_map('intval', $v))));
+    };
+    $added = 0;
+    $skipped = [];
+    foreach ($ids('add') as $userId) {
+        $u = row('SELECT id, name, status FROM br_users WHERE id=?', [$userId]);
+        if (!$u || $u['status'] !== 'active') { if ($u) $skipped[] = $u['name'] . '(승인 전·정지)'; continue; }
+        if (add_to_group($userId, $g) === 'full') $skipped[] = $u['name'] . '(통독 10개 참여 중)';
+        else $added++;
+    }
+    $removed = 0;
+    foreach ($ids('remove') as $userId) {
+        $n = q("UPDATE br_enrollments SET status='removed' WHERE group_id=? AND user_id=? AND status<>'removed'", [$g['id'], $userId]);
+        $removed += $n instanceof PDOStatement ? $n->rowCount() : 0;
+    }
+    return ['added' => $added, 'removed' => $removed, 'skipped' => $skipped];
+}, 'admin');
+
+/** 가입 링크가 보여 줄 통독방 안내. 모집 중인 방만 */
+route('GET', '/rooms/public', function () {
+    $g = row('SELECT g.id, g.name, g.description, g.start_date, p.name AS plan_name FROM br_groups g JOIN br_plans p ON p.id=g.plan_id
+              WHERE g.id=? AND g.is_open=1', [int_get('id')]);
+    if (!$g) throw new ApiError('참여할 수 없는 통독방입니다.', 404);
+    return ['room' => ['id' => (int)$g['id'], 'name' => $g['name'], 'description' => $g['description'], 'plan_name' => $g['plan_name'], 'start_date' => $g['start_date']]];
+}, 'public');

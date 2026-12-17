@@ -291,6 +291,39 @@ await step('캐릭터 그림: 관리자만 올리고 회원만 본다', async ()
   assert.equal((await a.raw('api/index.php?r=/character&m=point')).status, 404);
 });
 
+await step('통독방: 관리자가 회원을 넣고 빼도 읽은 기록은 이어진다, 가입 링크용 안내', async () => {
+  // 모집 중인 방만 로그인 없이 안내를 볼 수 있다
+  const anon = new Client();
+  assert.equal((await anon.get('/rooms/public', { id: gid })).room.name, '겨울 통독');
+  await anon.get('/rooms/public', { id: 9999 }, 404);
+  await c.post('/admin/group/members', { id: gid, add: [cid] }, 403);
+  const before = (await admin.get('/admin/group', { id: gid })).members.length;
+  const r = await admin.post('/admin/group/members', { id: gid, add: [cid, cid, 99999] });
+  assert.deepEqual([r.added, r.skipped], [1, []]);
+  assert.equal((await admin.get('/admin/group', { id: gid })).members.length, before + 1);
+  assert.equal((await c.get('/game/together')).group.id, gid);
+  // 다시 넣어도 두 줄이 되지 않는다
+  await admin.post('/admin/group/members', { id: gid, add: [cid] });
+  assert.equal((await admin.get('/admin/group', { id: gid })).members.length, before + 1);
+  // 읽은 기록은 회원에게 속해서 빼도 남고, 다시 넣으면 이어진다
+  const mine = (await c.get('/plans')).enrollments.find((e) => e.group_id === gid);
+  const day = await readDay(c, mine.id, 1);
+  assert.ok(day.items.length);
+  const percent = (await admin.get('/admin/group', { id: gid })).members.find((m) => m.user_id === cid).percent;
+  assert.ok(percent > 0);
+  await admin.post('/admin/group/members', { id: gid, remove: [cid] });
+  assert.equal((await c.get('/game/together')).group, null);
+  await admin.post('/admin/group/members', { id: gid, add: [cid] });
+  assert.equal((await admin.get('/admin/group', { id: gid })).members.find((m) => m.user_id === cid).percent, percent);
+  // 모집을 마감하면 안내는 사라지지만 관리자는 직접 넣을 수 있다
+  await admin.post('/admin/group', { id: gid, name: '겨울 통독', is_open: false });
+  await anon.get('/rooms/public', { id: gid }, 404);
+  await admin.post('/admin/group/members', { id: gid, remove: [cid] });
+  assert.equal((await admin.post('/admin/group/members', { id: gid, add: [cid] })).added, 1);
+  await admin.post('/admin/group/members', { id: gid, remove: [cid] });
+  await admin.post('/admin/group', { id: gid, name: '겨울 통독', is_open: true });
+});
+
 await step('회원을 지우면 그 회원의 열매는 지우고 받은 선물은 남는다', async () => {
   const before = (await b.get('/game/basket')).received;
   await admin.post('/admin/user', { id: aid, action: 'delete' });

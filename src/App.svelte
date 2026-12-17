@@ -1,6 +1,7 @@
 <script>
   import { onMount } from 'svelte';
-  import { app, boot, isCharacter, refreshGame } from './lib/state.svelte.js';
+  import { app, boot, isCharacter, refreshGame, toast } from './lib/state.svelte.js';
+  import { post } from './lib/api.js';
   import { route, go } from './lib/router.svelte.js';
   import Icon from './components/Icon.svelte';
   import Footer from './components/Footer.svelte';
@@ -48,8 +49,13 @@
     if (app.ready && character) refreshGame();
   });
 
+  let joining = 0; // 같은 링크로 두 번 들어가지 않게
   $effect(() => {
-    if (app.ready && app.user && (page === 'login' || page === 'join')) go('#/', true);
+    if (app.ready && app.user && (page === 'login' || page === 'join')) {
+      const g = Number(route.query.g ?? 0);
+      if (g && joining !== g) (joining = g, post('/enroll', { group_id: g })).then(() => toast('통독방에 들어왔어요.')).catch((e) => toast(e.message));
+      go('#/', true);
+    }
   });
 </script>
 
