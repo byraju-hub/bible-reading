@@ -97,6 +97,26 @@
       await load();
     } catch (err) { toast(err.message); }
   }
+  // 다른 통독방으로 옮기기
+  let moveSel = $state({});
+  let otherRooms = $state([]);
+  let target = $state(0);
+  const moveIds = $derived(Object.keys(moveSel).filter((k) => moveSel[k]).map(Number));
+  onMount(async () => {
+    if (!id) return;
+    try { otherRooms = (await get('/admin/groups')).groups.map((g) => ({ id: Number(g.id), name: g.name })).filter((g) => g.id !== Number(id)); } catch { /* 옮기기만 못 씀 */ }
+  });
+  async function moveMembers() {
+    const room = otherRooms.find((g) => g.id === target);
+    if (!room || !moveIds.length) return;
+    if (!confirm(`${moveIds.length}명을 ‘${room.name}’으로 옮길까요? 읽은 기록은 그대로 이어집니다.`)) return;
+    try {
+      const r = await post('/admin/group/move', { from: Number(id), to: target, users: moveIds });
+      toast(r.skipped.length ? `${r.moved}명을 옮겼습니다. 못 옮긴 사람: ${r.skipped.join(', ')}` : `${r.moved}명을 옮겼습니다.`);
+      moveSel = {};
+      await load();
+    } catch (err) { toast(err.message); }
+  }
   async function copyLink() {
     try { await navigator.clipboard.writeText(link); toast('가입 링크를 복사했습니다.'); } catch { toast('링크를 길게 눌러 복사하세요.'); }
   }
@@ -140,10 +160,11 @@
   </div>
   <section class="card tbl-wrap">
     <table class="tbl">
-      <thead><tr><th>이름</th><th>소속</th><th>진도</th><th class="num">읽은 장</th><th class="num">연속</th><th>마지막 읽음</th><th>상태</th><th></th></tr></thead>
+      <thead><tr><th><span class="sr">옮길 사람 고르기</span></th><th>이름</th><th>소속</th><th>진도</th><th class="num">읽은 장</th><th class="num">연속</th><th>마지막 읽음</th><th>상태</th><th></th></tr></thead>
       <tbody>
         {#each members as m (m.user_id)}
           <tr>
+            <td><input type="checkbox" bind:checked={moveSel[m.user_id]} aria-label="{m.name} 선택" /></td>
             <td>{m.name}</td><td>{m.affiliation}</td>
             <td><span class="bar"><i style="width:{m.percent}%"></i></span> {m.percent}%</td>
             <td class="num">{m.done.toLocaleString()}</td><td class="num">{m.streak}일</td>
@@ -151,11 +172,24 @@
             <td><button class="linkbtn danger" onclick={() => removeMember(m)}>빼기</button></td>
           </tr>
         {:else}
-          <tr><td colspan="8" class="muted">해당하는 참여자가 없습니다.</td></tr>
+          <tr><td colspan="9" class="muted">해당하는 참여자가 없습니다.</td></tr>
         {/each}
       </tbody>
     </table>
   </section>
+  {#if otherRooms.length}
+    <section class="card pad">
+      <h2>다른 통독방으로 옮기기</h2>
+      <p class="muted small">위 표에서 옮길 사람을 체크하고 갈 방을 고르세요. 읽은 기록은 회원에게 속해서 그대로 이어지고, 새 방의 통독표와 시작일에 맞춰 진도가 계산됩니다.</p>
+      <label class="inp">갈 방
+        <select bind:value={target}>
+          <option value={0}>방을 고르세요</option>
+          {#each otherRooms as g (g.id)}<option value={g.id}>{g.name}</option>{/each}
+        </select>
+      </label>
+      <button class="btn block" disabled={!moveIds.length || !target} onclick={moveMembers}>{moveIds.length}명 옮기기</button>
+    </section>
+  {/if}
   <section class="card pad">
     <h2>회원 넣기</h2>
     <p class="muted small">이미 가입한 회원을 이 통독방에 넣습니다. 읽은 기록은 회원에게 속해서, 넣고 빼도 이어집니다.</p>
