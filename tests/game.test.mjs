@@ -324,6 +324,27 @@ await step('통독방: 관리자가 회원을 넣고 빼도 읽은 기록은 이
   await admin.post('/admin/group', { id: gid, name: '겨울 통독', is_open: true });
 });
 
+await step('통독방: 최고 관리자가 회원을 다른 방으로 옮겨도 읽은 기록은 이어진다', async () => {
+  const plan = (await admin.get('/admin/groups')).plans[0];
+  const g2 = (await admin.post('/admin/group', { name: '봄 통독', plan_id: plan.id, start_date: today, weekdays: 127, pace: 'fit' })).id;
+  await admin.post('/admin/group/members', { id: gid, add: [cid] });
+  const percent = (await admin.get('/admin/group', { id: gid })).members.find((m) => m.user_id === cid).percent;
+  await c.post('/admin/group/move', { from: gid, to: g2, users: [cid] }, 403);
+  await admin.post('/admin/group/move', { from: gid, to: gid, users: [cid] }, 422);
+  await admin.post('/admin/group/move', { from: gid, to: 99999, users: [cid] }, 404);
+  const r = await admin.post('/admin/group/move', { from: gid, to: g2, users: [cid, cid, 99999] });
+  assert.deepEqual([r.moved, r.skipped], [1, []]);
+  assert.ok(!(await admin.get('/admin/group', { id: gid })).members.some((m) => m.user_id === cid));
+  assert.equal((await c.get('/game/together')).group.id, g2);
+  // 이미 그 방에 없는 사람은 건너뛴다
+  assert.equal((await admin.post('/admin/group/move', { from: gid, to: g2, users: [cid] })).moved, 0);
+  // 읽은 기록은 회원에게 속해서 이어진다(같은 통독표라 같은 진도)
+  assert.equal((await admin.get('/admin/group', { id: g2 })).members.find((m) => m.user_id === cid).percent, percent);
+  await admin.post('/admin/group/move', { from: g2, to: gid, users: [cid] });
+  await admin.post('/admin/group/members', { id: gid, remove: [cid] });
+  await admin.post('/admin/group', { id: g2, action: 'delete' });
+});
+
 await step('회원을 지우면 그 회원의 열매는 지우고 받은 선물은 남는다', async () => {
   const before = (await b.get('/game/basket')).received;
   await admin.post('/admin/user', { id: aid, action: 'delete' });

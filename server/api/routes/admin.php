@@ -221,6 +221,31 @@ route('POST', '/admin/group/members', function () {
     return ['added' => $added, 'removed' => $removed, 'skipped' => $skipped];
 }, 'admin');
 
+/** 회원을 한 통독방에서 다른 통독방으로 옮긴다. 읽은 기록은 회원에게 속해서 그대로 이어진다. */
+route('POST', '/admin/group/move', function () {
+    $from = row('SELECT * FROM br_groups WHERE id=?', [int_input('from')]);
+    $to = row('SELECT * FROM br_groups WHERE id=?', [int_input('to')]);
+    if (!$from || !$to) throw new ApiError('없는 공동 통독입니다.', 404);
+    if ($from['id'] === $to['id']) throw new ApiError('같은 통독방입니다.', 422);
+    $list = input('users', []);
+    if (!is_array($list) || !$list || count($list) > 500) throw new ApiError('옮길 회원을 고르세요.', 400);
+    $moved = 0;
+    $skipped = [];
+    foreach (array_values(array_unique(array_filter(array_map('intval', $list)))) as $userId) {
+        $u = row('SELECT id, name, status FROM br_users WHERE id=?', [$userId]);
+        $inFrom = $u ? (int)val("SELECT COUNT(*) FROM br_enrollments WHERE group_id=? AND user_id=? AND status<>'removed'", [$from['id'], $userId]) : 0;
+        if (!$u || !$inFrom) continue;
+        if ($u['status'] !== 'active') { $skipped[] = $u['name'] . '(승인 전·정지)'; continue; }
+        $olds = rows("SELECT id, status FROM br_enrollments WHERE group_id=? AND user_id=? AND status<>'removed'", [$from['id'], $userId]);
+        q("UPDATE br_enrollments SET status='removed' WHERE group_id=? AND user_id=? AND status<>'removed'", [$from['id'], $userId]);
+        if (add_to_group($userId, $to) === 'full') {
+            foreach ($olds as $o) q('UPDATE br_enrollments SET status=? WHERE id=?', [$o['status'], $o['id']]);
+            $skipped[] = $u['name'] . '(통독 10개 참여 중)';
+        } else $moved++;
+    }
+    return ['moved' => $moved, 'skipped' => $skipped];
+}, 'admin');
+
 /** 가입 링크가 보여 줄 통독방 안내. 모집 중인 방만 */
 route('GET', '/rooms/public', function () {
     $g = row('SELECT g.id, g.name, g.description, g.start_date, p.name AS plan_name FROM br_groups g JOIN br_plans p ON p.id=g.plan_id
