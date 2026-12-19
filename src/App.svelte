@@ -82,6 +82,9 @@
         <a href="#/{t.page}" aria-current={activeTab === t.page ? 'page' : undefined}><Icon name={t.icon} size={18} />{t.label}</a>
       {/each}
     </nav>
+    {#if app.site.home_url}
+      <a class="icbtn" href={app.site.home_url} aria-label="교회 홈페이지" title="교회 홈페이지"><Icon name="home" /></a>
+    {/if}
     {#if app.user.role === 'admin'}
       <a class="icbtn" href="#/admin" aria-label="관리"><Icon name="gear" /></a>
     {/if}
