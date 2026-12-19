@@ -9,6 +9,9 @@ function public_user(array $u)
 function site_info()
 {
     $site = ['site_name' => setting('site_name', '성경통독'), 'join_mode' => setting('join_mode', 'open'), 'notice' => setting('notice', '')];
+    // 교회 홈페이지로 가는 링크: 설정 home_url 이 있으면 그 주소, 통합 로그인(raju-auth)을 쓰면 같은 사이트의 첫 화면
+    $home = trim((string)setting('home_url', ''));
+    if ($home !== '' || raju_enabled()) $site['home_url'] = $home !== '' ? $home : '/';
     // 통합 로그인(raju-auth)을 쓰면 로그인·가입·비밀번호는 그쪽에서 한다
     if (raju_enabled()) {
         $site['raju'] = ['login_url' => 'api/index.php?r=/auth/sso', 'logout_url' => raju_client()->logoutUrl(), 'account_url' => raju_client()->homeUrl()];

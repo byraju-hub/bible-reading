@@ -95,5 +95,8 @@
     <p class="alt small">비밀번호를 잊으면 관리자에게 초기화를 요청하세요.</p>
     {/if}
   {/if}
+  {#if app.site.home_url}
+    <p class="homelink"><a class="btn ghost block" href={app.site.home_url}><Icon name="home" size={18} />교회 홈페이지로 가기</a></p>
+  {/if}
   <Footer bible={false} />
 </main>
