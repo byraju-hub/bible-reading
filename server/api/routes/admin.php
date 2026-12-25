@@ -29,7 +29,7 @@ route('GET', '/admin/stats', function () {
         'plans' => rows("SELECT p.name, COUNT(*) AS n FROM br_enrollments e JOIN br_plans p ON p.id=e.plan_id
                          WHERE e.status IN ('active','paused') GROUP BY p.id, p.name ORDER BY n DESC, p.name"),
     ];
-});
+}, 'admin');
 
 route('GET', '/admin/users', function () {
     return ['users' => rows("SELECT u.id, u.username, u.name, u.email, u.group_name, u.role, u.status, u.created_at, u.last_login_at,
@@ -47,6 +47,8 @@ route('POST', '/admin/user', function () {
     $u = admin_target(int_input('id'));
     $action = str_input('action', 20);
     $self = (int)$u['id'] === uid();
+    // 통합 로그인을 쓰면 정지·관리자·비밀번호는 raju-auth 가 정한다 (여기서 바꿔도 다음 접속 때 되돌려진다)
+    if (raju_enabled() && in_array($action, ['activate', 'block', 'role', 'reset'], true)) throw new ApiError('사용 정지, 관리자 지정, 비밀번호는 통합 로그인 관리 화면에서 바꿔 주세요.', 422);
     if ($action === 'activate') {
         q("UPDATE br_users SET status='active' WHERE id=?", [$u['id']]);
     } elseif ($action === 'block') {

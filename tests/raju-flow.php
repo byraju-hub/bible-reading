@@ -13,7 +13,7 @@ if (!is_file($cnfFile) || !is_file($AUTH_SRC . '/index.php') || !is_dir($ROOT . 
 $cnf = parse_ini_file($cnfFile, true, INI_SCANNER_RAW)['client'];
 $DBNAME = 'brtest';
 $db = ['host' => $cnf['host'] ?? '127.0.0.1', 'port' => (int)($cnf['port'] ?? 3306), 'user' => $cnf['user'], 'pass' => $cnf['password'] ?? '', 'name' => $DBNAME];
-$PORT = 8098;
+$PORT = (int)(getenv('BR_TEST_PORT') ?: 8098);
 $BASE = "http://127.0.0.1:$PORT";
 $WWW = sys_get_temp_dir() . '/br-raju-test-www';
 
@@ -140,7 +140,8 @@ function pdo(): PDO
 
 section('1. 설치와 등록');
 $inst = new Browser('installer');
-$inst->submit('/auth/install/', '/auth/install/', ['act' => 'check']);
+$inst->get('/auth/install/'); // 처음 열면 설치 확인 코드 파일이 생긴다
+$inst->submit('/auth/install/', '/auth/install/', ['act' => 'check', 'code' => trim((string)@file_get_contents($WWW . '/auth/data/install-code.txt'))]);
 $inst->submit('/auth/install/', '/auth/install/', ['act' => 'db', 'host' => $db['host'] . ':' . $db['port'], 'name' => $DBNAME, 'user' => $db['user'], 'pass' => $db['pass'], 'prefix' => 'au_']);
 $r = $inst->submit('/auth/install/', '/auth/install/', ['act' => 'install', 'mode' => 'new', 'kind' => 'church', 'site' => '시험교회', 'aname' => '관리자', 'login' => 'admin', 'pw' => 'admin-pass-1', 'pw2' => 'admin-pass-1']);
 ok(str_contains($r['body'], '설치가 끝났습니다'), 'raju-auth 설치', $r['body']);
@@ -190,6 +191,7 @@ ok($r['status'] === 200 && count($c['vs'] ?? []) > 20 && str_contains(json_encod
 $j = ok($R->post('/auth/password', ['current' => 'x', 'password' => 'abcdefgh1'])['status'] === 410, '비밀번호 변경은 raju-auth 에서만');
 ok($R->post('/me/save', ['name' => '바꾼이름'])['status'] === 200 && ($R->json($R->api('/auth/me'))['user']['name'] ?? '') === '김독자', '이름은 raju-auth 계정을 따름 (이 화면에서 바꿔도 되돌아감)');
 ok($R->post('/admin/settings', ['join_mode' => 'closed'])['status'] === 403 || $R->api('/admin/users')['status'] === 403, '일반 회원은 관리 화면 기능을 쓸 수 없음');
+ok($R->api('/admin/stats')['status'] === 403, '일반 회원은 통계를 볼 수 없음');
 ok($R->api('/plans')['status'] === 200, '로그인한 회원은 통독표 기능을 씀', $R->api('/plans')['body']);
 
 section('4. 담당자 허가를 받은 계정은 관리자');
@@ -200,6 +202,11 @@ ok(($j['user']['role'] ?? '') === 'admin', '성경통독 담당자 허가 → �
 $A = new Browser('super');
 $A->enter('admin', 'admin-pass-1');
 ok(($A->json($A->api('/auth/me'))['user']['role'] ?? '') === 'admin', 'raju-auth 최고관리자 → 관리자 역할');
+ok($A->api('/admin/stats')['status'] === 200, '관리자는 통계를 봄');
+$me = $A->json($A->api('/auth/me'));
+ok(($me['site']['raju']['admin_url'] ?? '') === '/auth/admin', '통합 로그인 관리 화면 주소를 알려 줌', json_encode($me['site']['raju'] ?? []));
+$rid = (int)pdo()->query("SELECT id FROM br_users WHERE account_id = " . $id('reader'))->fetchColumn();
+ok($A->post('/admin/user', ['id' => $rid, 'action' => 'block'])['status'] === 422 && $A->post('/admin/user', ['id' => $rid, 'action' => 'reset'])['status'] === 422, '정지와 비밀번호 초기화는 통합 로그인 관리로 안내');
 pdo()->exec("UPDATE au_grants SET is_manager = 0 WHERE account_id = " . $id('leader'));
 ok(($L->json($L->api('/auth/me'))['user']['role'] ?? '') === 'member', '담당자 허가를 거두면 다음 요청부터 일반 회원');
 

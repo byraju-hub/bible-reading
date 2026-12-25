@@ -14,7 +14,7 @@ function site_info()
     if ($home !== '' || raju_enabled()) $site['home_url'] = $home !== '' ? $home : '/';
     // 통합 로그인(raju-auth)을 쓰면 로그인·가입·비밀번호는 그쪽에서 한다
     if (raju_enabled()) {
-        $site['raju'] = ['login_url' => 'api/index.php?r=/auth/sso', 'logout_url' => raju_client()->logoutUrl(), 'account_url' => raju_client()->homeUrl()];
+        $site['raju'] = ['login_url' => 'api/index.php?r=/auth/sso', 'logout_url' => raju_client()->logoutUrl(), 'account_url' => raju_client()->homeUrl(), 'admin_url' => raju_client()->homeUrl() . 'admin'];
     }
     return $site;
 }
