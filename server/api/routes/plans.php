@@ -92,7 +92,9 @@ route('POST', '/plans/delete', function () {
     q('UPDATE br_plans SET hidden=1 WHERE id=?', [$id]);
 });
 
-route('POST', '/enroll', function () {
+route('POST', '/enroll', function () { return with_member(uid(), 'enroll_me'); });
+function enroll_me()
+{
     $gid = int_input('group_id');
     if ($gid) {
         $g = row('SELECT * FROM br_groups WHERE id=? AND is_open>0', [$gid]);
@@ -128,7 +130,7 @@ route('POST', '/enroll', function () {
     $id = last_id();
     sync_statuses(uid()); // 이미 다 읽은 범위면 바로 완주
     return ['id' => $id];
-});
+}
 
 route('POST', '/enroll/update', function () {
     $e = my_enrollment(int_input('id'));
@@ -151,6 +153,7 @@ route('POST', '/enroll/update', function () {
             }
         }
         q("UPDATE br_enrollments SET status='active', paused_at=NULL, day_offset=? WHERE id=?", [$offset, $e['id']]);
+        sync_statuses(uid()); // 멈춘 사이에 다 읽었으면 완주로
     } elseif ($action === 'reschedule' && $e['status'] === 'active') {
         if ($e['group_id']) throw new ApiError('공동 통독은 일정을 바꿀 수 없습니다.', 422);
         $s = enrollment_summary($e, plan_row($e['plan_id']), user_marks(uid()));

@@ -101,7 +101,7 @@ function member_summary(array $e, array $plan, array $marks)
     return $s;
 }
 
-define('BR_STATS_CACHE_FROM', 50);  // 참여자가 이보다 많으면
+define('BR_STATS_CACHE_FROM', 10);  // 참여자가 이보다 많으면
 define('BR_STATS_CACHE_SEC', 300);  // 평균을 5분 동안 다시 쓴다
 
 /** 통독 목록에 붙이는 공동 통독 요약: 인원과 평균 진도(참여자별 현황은 /game/together) */
@@ -114,14 +114,14 @@ function group_stats($groupId)
     $key = "group_avg_$groupId";
     if ($n > BR_STATS_CACHE_FROM) {
         $saved = json_decode(setting($key, ''), true);
-        if ($saved && time() - $saved['at'] < BR_STATS_CACHE_SEC) {
+        if ($saved && ($saved['n'] ?? 0) === $n && time() - $saved['at'] < BR_STATS_CACHE_SEC) {
             return $memo[$groupId] = ['members' => $n, 'average' => $saved['average']];
         }
     }
     $sum = 0;
     foreach ($list as $e) $sum += member_summary($e, plan_row($e['plan_id']), load_marks($e['user_id']))['percent'];
     $average = $n ? round($sum / $n, 1) : 0;
-    if ($n > BR_STATS_CACHE_FROM) set_setting($key, json_encode(['at' => time(), 'average' => $average]));
+    if ($n > BR_STATS_CACHE_FROM) set_setting($key, json_encode(['at' => time(), 'n' => $n, 'average' => $average]));
     return $memo[$groupId] = ['members' => $n, 'average' => $average];
 }
 
@@ -139,6 +139,21 @@ function room_code($groupId)
 function room_open(array $g, $code)
 {
     return (int)$g['is_open'] === 1 || ((int)$g['is_open'] === 2 && is_string($code) && hash_equals(room_code($g['id']), $code));
+}
+
+/** 한 회원의 참여를 바꾸는 일을 한 묶음으로: 도중에 오류가 나면 모두 되돌리고, 동시에 눌러도 차례로 처리한다 */
+function with_member($userId, callable $fn)
+{
+    db()->beginTransaction();
+    try {
+        row('SELECT id FROM br_users WHERE id=? FOR UPDATE', [$userId]);
+        $out = $fn();
+        db()->commit();
+        return $out;
+    } catch (Throwable $e) {
+        if (db()->inTransaction()) db()->rollBack();
+        throw $e;
+    }
 }
 
 /** 공동 통독이면 요약에 현황을 붙인다 */

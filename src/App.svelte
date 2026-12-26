@@ -43,9 +43,13 @@
   const SAME = { read: 'bible', plan: 'plans', group: 'plans', notes: 'progress' };
   const SAME_CHARACTER = { read: 'bible', gift: 'basket', group: 'together', streak: '', plans: '', plan: '', progress: '', notes: '' };
   const activeTab = $derived((character ? SAME_CHARACTER : SAME)[page] ?? page);
+  // 날짜가 바뀌면 다시 그릴 보기 화면. 글을 쓰는 중일 수 있는 화면(본문, 메모, 통독표, 관리)은 그대로 둔다
+  const LIVE = ['', 'progress', 'streak', 'basket', 'together', 'group', 'plan'];
+  const live = $derived(LIVE.includes(page) ? app.fresh : 0);
   // 화면을 옮길 때마다 머리의 연속일·열매 수를 새로 읽는다
   $effect(() => {
     page;
+    app.fresh;
     if (app.ready && character) refreshGame();
   });
 
@@ -100,6 +104,7 @@
   </header>
 
   <main class="page" class:wide={page === 'read' || page === 'admin' || page === 'progress'}>
+    {#key live}
     {#if page === 'read'}
       {#key `${route.parts[1]}/${route.parts[2]}/${route.query.e ?? 0}/${route.query.d ?? 0}`}
         <Read book={Number(route.parts[1])} chapter={Number(route.parts[2])} enrollment={Number(route.query.e ?? 0)} day={Number(route.query.d ?? 0)} focus={Number(route.query.v ?? 0)} />
@@ -138,6 +143,7 @@
     {:else}
       <Today />
     {/if}
+    {/key}
     <Footer />
   </main>
 

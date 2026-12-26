@@ -119,13 +119,15 @@ route('POST', '/admin/group', function () {
         // 참여자의 통독은 개인 통독으로 남긴다
         q('UPDATE br_enrollments SET group_id=NULL WHERE group_id=?', [$id]);
         q('DELETE FROM br_groups WHERE id=?', [$id]);
+        q('DELETE FROM br_settings WHERE k=?', ["group_avg_$id"]);
         return null;
     }
     $name = str_input('name', 60);
     if ($name === '') throw new ApiError('이름을 입력하세요.', 422);
     $desc = str_input('description', 255);
     // 노출: 1 공개(목록에 보임) · 2 비공개(목록에는 안 보이고 링크·관리자 배정으로만) · 0 마감. 옛 true/false 도 받는다.
-    $v = input('is_open', 1);
+    // 고칠 때 보내지 않으면 지금 설정을 그대로 둔다.
+    $v = input('is_open') ?? ($id ? (int)val('SELECT is_open FROM br_groups WHERE id=?', [$id]) : 1);
     $open = $v === true ? 1 : ($v === false ? 0 : max(0, min(2, (int)$v)));
     if ($id) {
         $goal = max(0, min(100000, int_input('week_goal', (int)val('SELECT week_goal FROM br_groups WHERE id=?', [$id]))));
@@ -216,15 +218,16 @@ route('POST', '/admin/group/members', function () {
     foreach ($ids('add') as $userId) {
         $u = row('SELECT id, name, status FROM br_users WHERE id=?', [$userId]);
         if (!$u || $u['status'] !== 'active') { if ($u) $skipped[] = $u['name'] . '(승인 전·정지)'; continue; }
-        if (add_to_group($userId, $g) === 'full') $skipped[] = $u['name'] . '(통독 10개 참여 중)';
+        if (with_member($userId, function () use ($userId, $g) { return add_to_group($userId, $g); }) === 'full') $skipped[] = $u['name'] . '(통독 10개 참여 중)';
         else $added++;
     }
     $removed = 0;
     foreach ($ids('remove') as $userId) {
         if (!val('SELECT 1 FROM br_enrollments WHERE group_id=? AND user_id=?', [$g['id'], $userId])) continue;
-        remember_mask($userId);
-        $n = q("UPDATE br_enrollments SET status='removed' WHERE group_id=? AND user_id=? AND status<>'removed'", [$g['id'], $userId]);
-        $removed += $n instanceof PDOStatement ? $n->rowCount() : 0;
+        $removed += with_member($userId, function () use ($userId, $g) {
+            remember_mask($userId);
+            return q("UPDATE br_enrollments SET status='removed' WHERE group_id=? AND user_id=? AND status<>'removed'", [$g['id'], $userId])->rowCount();
+        });
     }
     return ['added' => $added, 'removed' => $removed, 'skipped' => $skipped];
 }, 'admin');
@@ -244,13 +247,16 @@ route('POST', '/admin/group/move', function () {
         $inFrom = $u ? (int)val("SELECT COUNT(*) FROM br_enrollments WHERE group_id=? AND user_id=? AND status<>'removed'", [$from['id'], $userId]) : 0;
         if (!$u || !$inFrom) continue;
         if ($u['status'] !== 'active') { $skipped[] = $u['name'] . '(승인 전·정지)'; continue; }
-        $olds = rows("SELECT id, status FROM br_enrollments WHERE group_id=? AND user_id=? AND status<>'removed'", [$from['id'], $userId]);
-        remember_mask($userId);
-        q("UPDATE br_enrollments SET status='removed' WHERE group_id=? AND user_id=? AND status<>'removed'", [$from['id'], $userId]);
-        if (add_to_group($userId, $to) === 'full') {
-            foreach ($olds as $o) q('UPDATE br_enrollments SET status=? WHERE id=?', [$o['status'], $o['id']]);
-            $skipped[] = $u['name'] . '(통독 10개 참여 중)';
-        } else $moved++;
+        $done = with_member($userId, function () use ($userId, $from, $to) {
+            $olds = rows("SELECT id, status FROM br_enrollments WHERE group_id=? AND user_id=? AND status<>'removed'", [$from['id'], $userId]);
+            remember_mask($userId);
+            q("UPDATE br_enrollments SET status='removed' WHERE group_id=? AND user_id=? AND status<>'removed'", [$from['id'], $userId]);
+            $r = add_to_group($userId, $to);
+            if ($r === 'full') foreach ($olds as $o) q('UPDATE br_enrollments SET status=? WHERE id=?', [$o['status'], $o['id']]);
+            return $r;
+        });
+        if ($done === 'full') $skipped[] = $u['name'] . '(통독 10개 참여 중)';
+        else $moved++;
     }
     return ['moved' => $moved, 'skipped' => $skipped];
 }, 'admin');

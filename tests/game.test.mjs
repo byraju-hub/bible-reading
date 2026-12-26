@@ -408,6 +408,38 @@ await step('쉬는 요일이 다른 방으로 옮기거나 빼도 지난 연속�
   for (const g of [rest, daily]) await admin.post('/admin/group', { id: g, action: 'delete' });
 });
 
+await step('방 이름만 고치면 노출 설정은 그대로, 일시정지 중에 다 읽으면 재개할 때 완주, 동시에 참여해도 한 번만', async () => {
+  const d = new Client();
+  await d.post('/auth/join', { username: 'pauser', name: '쉬는이', password: 'password-1' });
+  const plan = (await admin.get('/admin/groups')).plans[0];
+  const r = (await admin.post('/admin/group', { name: '새 방', plan_id: plan.id, start_date: today, weekdays: 127, pace: 'fit', is_open: 2 })).id;
+  await admin.post('/admin/group', { id: r, name: '고친 방', description: '안내' });
+  const { group } = await admin.get('/admin/group', { id: r });
+  assert.deepEqual([group.name, group.description, Number(group.is_open)], ['고친 방', '안내', 2]);
+  const ids = await Promise.all([1, 2, 3, 4].map(() => d.post('/enroll', { group_id: r, code: group.code })));
+  assert.equal(new Set(ids.map((x) => x.id)).size, 1);
+  assert.equal((await admin.get('/admin/group', { id: r })).members.length, 1);
+  const own = (await d.post('/plans/custom', { name: '짧은', scope: 'books', books: [65], days: 1 })).id;
+  const e = (await d.post('/enroll', { plan_id: own })).id;
+  await d.post('/enroll/update', { id: e, action: 'pause' });
+  await d.post('/read', { book: 65, chapter: 1, on: true });
+  await d.post('/enroll/update', { id: e, action: 'resume' });
+  assert.equal((await d.get('/plans')).enrollments.find((x) => x.id === e).status, 'done');
+  await admin.post('/admin/group', { id: r, action: 'delete' });
+});
+
+await step('옮기는 도중 오류가 나면 원래 방에 그대로 남는다', async () => {
+  const plan = (await admin.get('/admin/groups')).plans[0];
+  const room = async (name) => (await admin.post('/admin/group', { name, plan_id: plan.id, start_date: today, weekdays: 127, pace: 'fit' })).id;
+  const [x, y] = [await room('가방'), await room('나방')];
+  await admin.post('/admin/group/members', { id: x, add: [cid] });
+  sql(`CREATE TRIGGER br_fail BEFORE INSERT ON br_enrollments FOR EACH ROW SIGNAL SQLSTATE '45000'`);
+  await admin.post('/admin/group/move', { from: x, to: y, users: [cid] }, 500);
+  sql('DROP TRIGGER br_fail');
+  assert.ok((await admin.get('/admin/group', { id: x })).members.some((m) => m.user_id === cid));
+  for (const g of [x, y]) await admin.post('/admin/group', { id: g, action: 'delete' });
+});
+
 await step('같은 와이파이(같은 주소)에서 여러 명이 이어서 가입할 수 있다', async () => {
   for (let i = 0; i < 25; i++) await new Client().post('/auth/join', { username: `wifi${i}x`, name: `회원${i}`, password: 'password-1' });
   // 한도(10분에 100명)를 채우면 막힌다

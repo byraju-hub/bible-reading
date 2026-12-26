@@ -15,6 +15,7 @@ export const app = $state({
   characters: {}, // 서버에 올린 캐릭터 그림 [표정 → 바뀐 시각]
   game: { streak: 0, tokens: 0 },
   toast: '',
+  fresh: 0, // 날짜가 바뀌거나 오래 있다 돌아오면 늘어난다: 보기 화면을 새로 읽는다
 });
 
 export const MAX_VERSIONS = 3;
@@ -134,6 +135,32 @@ export async function boot() {
     app.error = e.message;
   }
 }
+
+// 앱을 켜 둔 채 날짜가 바뀌거나 30분 넘게 있다 돌아오면 새로 읽는다
+const STALE = 30 * 60000;
+let day = new Date().toDateString();
+let leftAt = 0;
+let tries = 0;
+let checking = false;
+async function freshen(long) {
+  const now = new Date().toDateString();
+  if (document.hidden || checking || !app.user || (!long && now === day)) return;
+  checking = true;
+  try {
+    const me = await get('/auth/me');
+    if (!me.user) return await forget();
+    // 기기 시계가 조금 빨라 서버는 아직 어제면 다음에 다시 본다(시간대가 다른 곳이면 몇 번만)
+    const early = now !== day && me.today === app.today && ++tries < 5;
+    if (!early) { day = now; tries = 0; }
+    app.today = me.today;
+    app.fresh++;
+  } catch { /* 연결되면 다음에 다시 */ } finally { checking = false; }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) leftAt = Date.now();
+  else freshen(leftAt > 0 && Date.now() - leftAt > STALE);
+});
+setInterval(() => freshen(false), 60000);
 
 async function forget() {
   app.user = null;

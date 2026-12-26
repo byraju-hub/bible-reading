@@ -122,6 +122,15 @@
   async function copyLink() {
     try { await navigator.clipboard.writeText(link); toast('가입 링크를 복사했습니다.'); } catch { toast('링크를 길게 눌러 복사하세요.'); }
   }
+  async function saveInfo(e) {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    try {
+      await post('/admin/group', { id, name: f.get('name'), description: f.get('description'), is_open: Number(data.group.is_open) });
+      toast('방 이름과 안내를 저장했습니다.');
+      await load();
+    } catch (err) { toast(err.message); }
+  }
   async function setGoal(e) {
     e.preventDefault();
     try {
@@ -189,7 +198,7 @@
           {#each otherRooms as g (g.id)}<option value={g.id}>{g.name}</option>{/each}
         </select>
       </label>
-      <button class="btn block" disabled={!moveIds.length || !target} onclick={moveMembers}>{moveIds.length}명 옮기기</button>
+      <button class="btn block" disabled={!moveIds.length || !target} onclick={moveMembers}>{moveIds.length ? `${moveIds.length}명 옮기기` : '옮길 사람을 체크하세요'}</button>
     </section>
   {/if}
   <section class="card pad">
@@ -197,11 +206,11 @@
     <p class="muted small">이미 가입한 회원을 이 통독방에 넣습니다. 읽은 기록은 회원에게 속해서, 넣고 빼도 이어집니다.</p>
     <button class="btn ghost block" onclick={openAdd}>{adding ? '닫기' : '회원 골라서 넣기'}</button>
     {#if adding}
-      <label class="inp">찾기<input bind:value={query} placeholder="이름, 아이디, 소속" /></label>
+      <label class="inp gap">찾기<input bind:value={query} placeholder="이름, 아이디, 소속" /></label>
       {#if !everyone}
         <p class="muted">불러오는 중…</p>
       {:else}
-        <ul class="pick">
+        <ul class="pick-list">
           {#each candidates as u (u.id)}
             <li><label class="check"><input type="checkbox" bind:checked={picked[u.id]} />{u.name}<span class="muted small"> {u.username}{u.group_name ? ` · ${u.group_name}` : ''}</span></label></li>
           {:else}
@@ -221,6 +230,14 @@
     {:else}
       <p class="muted small">마감한 통독방은 링크로 들어올 수 없습니다. 위에서 회원을 직접 넣거나 아래 ‘회원에게 보이기’를 공개나 비공개로 바꾸세요.</p>
     {/if}
+  </section>
+  <section class="card pad">
+    <h2>방 이름과 안내</h2>
+    <form onsubmit={saveInfo}>
+      <label class="inp">이름<input name="name" required maxlength="60" value={data.group.name} /></label>
+      <label class="inp">안내 (선택)<input name="description" maxlength="255" value={data.group.description} /></label>
+      <button class="btn ghost block">이름과 안내 저장</button>
+    </form>
   </section>
   <section class="card pad">
     <form onsubmit={setGoal}>

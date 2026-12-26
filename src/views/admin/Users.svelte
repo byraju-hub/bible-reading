@@ -24,6 +24,7 @@
   async function toggle(u) {
     temp = null;
     detail = null;
+    target = 0;
     open = open === u.id ? 0 : u.id;
     if (!open) return;
     try {
@@ -31,6 +32,30 @@
       if (open === u.id) detail = r;
     } catch (e) { toast(e.message); }
   }
+  // 통독방 넣기·옮기기·빼기
+  let rooms = $state([]);
+  let target = $state(0);
+  onMount(async () => {
+    try { rooms = (await get('/admin/groups')).groups.map((g) => ({ id: Number(g.id), name: g.name, open: Number(g.is_open) })); } catch { /* 방 관리만 못 씀 */ }
+  });
+  const mine = $derived((detail?.enrollments ?? []).filter((e) => e.group_id));
+  const others = $derived(rooms.filter((r) => !mine.some((e) => e.group_id === r.id)));
+  const goal = $derived(others.find((r) => r.id === target));
+  async function room(u, path, body, done, question) {
+    if (question && !confirm(question)) return;
+    try {
+      const r = await post(path, body);
+      toast(r.skipped.length ? `바꾸지 못했습니다: ${r.skipped.join(', ')}` : done);
+      target = 0;
+      const next = await get('/admin/user', { id: u.id });
+      if (open === u.id) detail = next;
+    } catch (e) { toast(e.message); }
+  }
+  const putIn = (u) => room(u, '/admin/group/members', { id: goal.id, add: [u.id] }, `‘${goal.name}’에 넣었습니다.`);
+  const takeOut = (u, e) => room(u, '/admin/group/members', { id: e.group_id, remove: [u.id] }, `‘${e.group_name}’에서 뺐습니다.`,
+    `${u.name} 님을 ‘${e.group_name}’에서 뺄까요? 읽은 기록은 그대로 남습니다.`);
+  const moveTo = (u, e) => room(u, '/admin/group/move', { from: e.group_id, to: goal.id, users: [u.id] }, `‘${goal.name}’으로 옮겼습니다.`,
+    `${u.name} 님을 ‘${e.group_name}’에서 ‘${goal.name}’으로 옮길까요? 읽은 기록은 그대로 이어집니다.`);
   async function act(u, action, extra = {}, question = '') {
     if (question && !confirm(question)) return;
     try {
@@ -74,6 +99,22 @@
           {#each detail.enrollments as e}
             <p class="small">{e.group_name ?? e.plan_name} — {e.percent}%{e.behind ? ` (${e.behind}일 밀림)` : ''}</p>
           {/each}
+        {/if}
+        {#if detail && u.status === 'active' && rooms.length}
+          <div class="rooms">
+            <label class="inp">통독방에 넣기·옮기기
+              <select bind:value={target}>
+                <option value={0}>방을 고르세요</option>
+                {#each others as r (r.id)}<option value={r.id}>{r.name}{r.open ? '' : ' (마감)'}</option>{/each}
+              </select>
+            </label>
+            {#if goal}<p class="actions"><button class="linkbtn" onclick={() => putIn(u)}>‘{goal.name}’에 넣기</button></p>{/if}
+            {#each mine as e (e.id)}
+              <p class="actions"><span>{e.group_name}</span>
+                {#if goal}<button class="linkbtn" onclick={() => moveTo(u, e)}>여기서 ‘{goal.name}’으로 옮기기</button>{/if}
+                <button class="linkbtn danger" onclick={() => takeOut(u, e)}>빼기</button></p>
+            {/each}
+          </div>
         {/if}
         {#if temp?.id === u.id}
           <p class="msg">임시 비밀번호: <code>{temp.password}</code><br />지금만 보입니다. 회원에게 알려 주세요.</p>
