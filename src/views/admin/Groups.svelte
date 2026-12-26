@@ -10,7 +10,9 @@
   let { id } = $props();
   let data = $state(null);
   let error = $state('');
-  const blank = () => ({ name: '', plan_id: 0, start_date: app.today, description: '', weekdays: 127, pace: 'fit' });
+  const blank = () => ({ name: '', plan_id: 0, start_date: app.today, description: '', weekdays: 127, pace: 'fit', is_open: 1 });
+  const SHOW = [[1, '공개', '회원의 공동 통독 목록에 보이고 누구나 참여할 수 있습니다.'], [2, '비공개', '목록에는 보이지 않습니다. 가입 링크를 받은 사람과 관리자가 넣은 회원만 들어옵니다.'], [0, '마감', '새로 참여할 수 없습니다. 이미 들어온 회원은 계속 읽습니다.']];
+  const showName = (v) => SHOW.find((x) => x[0] === Number(v))?.[1] ?? '공개';
   let form = $state(blank());
   const formPlan = $derived(data?.plans?.find((p) => p.id === form.plan_id));
   let view = $state('all');
@@ -47,9 +49,9 @@
       await load();
     } catch (err) { toast(err.message); }
   }
-  async function setOpen(open) {
+  async function setShow(open) {
     try {
-      await post('/admin/group', { id, name: data.group.name, description: data.group.description, is_open: open });
+      await post('/admin/group', { id, name: data.group.name, description: data.group.description, is_open: Number(open) });
       await load();
     } catch (err) { toast(err.message); }
   }
@@ -124,7 +126,7 @@
     e.preventDefault();
     try {
       const goal = Number(new FormData(e.target).get('goal') || 0);
-      await post('/admin/group', { id, name: data.group.name, description: data.group.description, is_open: !!data.group.is_open, week_goal: goal });
+      await post('/admin/group', { id, name: data.group.name, description: data.group.description, is_open: Number(data.group.is_open), week_goal: goal });
       toast('주간 목표를 저장했습니다.');
       await load();
     } catch (err) { toast(err.message); }
@@ -212,12 +214,12 @@
   </section>
   <section class="card pad">
     <h2>가입 링크</h2>
-    {#if data.group.is_open}
+    {#if Number(data.group.is_open)}
       <p class="muted small">이 링크로 가입하면 이 통독방에 바로 들어옵니다. 이미 회원인 사람이 로그인한 채로 열어도 들어옵니다.</p>
       <input class="linkbox" readonly value={link} onfocus={(e) => e.target.select()} aria-label="가입 링크" />
       <button class="btn ghost block" onclick={copyLink}>링크 복사</button>
     {:else}
-      <p class="muted small">모집을 마감한 통독방은 링크로 들어올 수 없습니다. 위에서 회원을 직접 넣거나 ‘다시 모집’을 누르세요.</p>
+      <p class="muted small">마감한 통독방은 링크로 들어올 수 없습니다. 위에서 회원을 직접 넣거나 아래 ‘회원에게 보이기’를 공개나 비공개로 바꾸세요.</p>
     {/if}
   </section>
   <section class="card pad">
@@ -226,14 +228,21 @@
       <button class="btn ghost block">목표 저장</button>
     </form>
   </section>
+  <section class="card pad">
+    <label class="inp">회원에게 보이기
+      <select value={Number(data.group.is_open)} onchange={(e) => setShow(e.target.value)}>
+        {#each SHOW as [v, label]}<option value={v}>{label}</option>{/each}
+      </select>
+    </label>
+    <p class="muted small">{SHOW.find((x) => x[0] === Number(data.group.is_open))?.[2]}</p>
+  </section>
   <p class="actions">
-    <button class="linkbtn" onclick={() => setOpen(!data.group.is_open)}>{data.group.is_open ? '모집 마감' : '다시 모집'}</button>
     <button class="linkbtn danger" onclick={remove}>지우기</button>
   </p>
 {:else}
   {#each data.groups as g (g.id)}
     <a class="card member link-card" href="#/admin/groups/{g.id}">
-      <span class="spread"><b>{g.name}</b><span class="pill {g.is_open ? 'ok' : 'wait'}">{g.is_open ? '모집 중' : '마감'}</span></span>
+      <span class="spread"><b>{g.name}</b><span class="pill {Number(g.is_open) === 1 ? 'ok' : 'wait'}">{showName(g.is_open)}</span></span>
       <span class="desc">{g.plan_name} · {shortDate(g.start_date)} 시작 · {g.members}명</span>
     </a>
   {:else}
@@ -252,6 +261,9 @@
       <label class="inp">시작일<input type="date" bind:value={form.start_date} required /></label>
       <WeekdayPicker bind:weekdays={form.weekdays} bind:pace={form.pace} start={form.start_date || app.today} planDays={formPlan?.days ?? 365} />
       <label class="inp">안내 (선택)<input bind:value={form.description} maxlength="255" /></label>
+      <label class="inp">회원에게 보이기
+        <select bind:value={form.is_open}>{#each SHOW as [v, label]}<option value={v}>{label}</option>{/each}</select>
+      </label>
       <button class="btn block" disabled={!form.plan_id}>만들기</button>
     </form>
   </section>

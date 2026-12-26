@@ -13,7 +13,7 @@ function visible_plan($id)
     if (!$p) throw new ApiError('없는 통독표입니다.', 404);
     if ($p['is_public'] || (int)$p['created_by'] === uid() || current_user()['role'] === 'admin'
         || val("SELECT 1 FROM br_enrollments WHERE user_id=? AND plan_id=? AND status NOT IN ('removed','archived') LIMIT 1", [uid(), $id])
-        || val('SELECT 1 FROM br_groups WHERE plan_id=? AND is_open=1 LIMIT 1', [$id])) return $p;
+        || val('SELECT 1 FROM br_groups WHERE plan_id=? AND is_open>0 LIMIT 1', [$id])) return $p;
     throw new ApiError('없는 통독표입니다.', 404);
 }
 function my_enrollment($id)
@@ -95,7 +95,7 @@ route('POST', '/plans/delete', function () {
 route('POST', '/enroll', function () {
     $gid = int_input('group_id');
     if ($gid) {
-        $g = row('SELECT * FROM br_groups WHERE id=? AND is_open=1', [$gid]);
+        $g = row('SELECT * FROM br_groups WHERE id=? AND is_open>0', [$gid]);
         if (!$g) throw new ApiError('참여할 수 없는 공동 통독입니다.', 404);
         $old = row('SELECT * FROM br_enrollments WHERE user_id=? AND group_id=? ORDER BY id DESC LIMIT 1', [uid(), $gid]);
         if ($old) {

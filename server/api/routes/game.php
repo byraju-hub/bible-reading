@@ -237,7 +237,7 @@ route('GET', '/admin/awards', function () {
             'streak' => longest_streak($dates, reading_mask($u['id'])), 'days' => count($dates)];
     }
     usort($out, function ($a, $b) { return [$b['earned'], $b['streak'], $a['name']] <=> [$a['earned'], $a['streak'], $b['name']]; });
-    return ['from' => $from, 'to' => $to, 'rows' => $out, 'groups' => rows('SELECT id, name FROM br_groups ORDER BY is_open DESC, id DESC')];
+    return ['from' => $from, 'to' => $to, 'rows' => $out, 'groups' => rows('SELECT id, name FROM br_groups ORDER BY (is_open>0) DESC, id DESC')];
 }, 'admin');
 
 // ---------- 캐릭터 그림 ----------

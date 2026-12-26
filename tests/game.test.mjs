@@ -345,6 +345,28 @@ await step('통독방: 최고 관리자가 회원을 다른 방으로 옮겨도 
   await admin.post('/admin/group', { id: g2, action: 'delete' });
 });
 
+await step('통독방 노출: 비공개는 회원 목록에 안 보이고 링크로만, 마감은 둘 다 막힌다', async () => {
+  const listed = async () => (await c.get('/plans')).groups.some((g) => g.id === gid);
+  const anon = new Client();
+  assert.equal(await listed(), true);
+  await admin.post('/admin/group', { id: gid, name: '겨울 통독', is_open: 2 });
+  assert.equal(await listed(), false);
+  assert.equal((await anon.get('/rooms/public', { id: gid })).room.name, '겨울 통독');
+  assert.equal((await admin.get('/admin/groups')).groups.find((g) => g.id === gid).is_open, 2);
+  // 링크를 아는 회원은 비공개 방에도 들어온다
+  const eid = (await c.post('/enroll', { group_id: gid })).id;
+  assert.ok(eid);
+  await admin.post('/admin/group/members', { id: gid, remove: [cid] });
+  await admin.post('/admin/group', { id: gid, name: '겨울 통독', is_open: 0 });
+  assert.equal(await listed(), false);
+  await anon.get('/rooms/public', { id: gid }, 404);
+  await c.post('/enroll', { group_id: gid }, 404);
+  // 주간 목표를 저장해도 노출 설정은 그대로
+  await admin.post('/admin/group', { id: gid, name: '겨울 통독', is_open: 2, week_goal: 200 });
+  await admin.post('/admin/group', { id: gid, name: '겨울 통독', is_open: 1, week_goal: 200 });
+  assert.equal(await listed(), true);
+});
+
 await step('회원을 지우면 그 회원의 열매는 지우고 받은 선물은 남는다', async () => {
   const before = (await b.get('/game/basket')).received;
   await admin.post('/admin/user', { id: aid, action: 'delete' });

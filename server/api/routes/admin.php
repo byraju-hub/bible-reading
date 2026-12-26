@@ -89,7 +89,7 @@ route('GET', '/admin/groups', function () {
     return [
         'groups' => rows("SELECT g.*, p.name AS plan_name, p.days,
             (SELECT COUNT(*) FROM br_enrollments e WHERE e.group_id=g.id AND e.status<>'removed') AS members
-            FROM br_groups g JOIN br_plans p ON p.id=g.plan_id ORDER BY g.is_open DESC, g.start_date DESC, g.id DESC"),
+            FROM br_groups g JOIN br_plans p ON p.id=g.plan_id ORDER BY (g.is_open>0) DESC, g.start_date DESC, g.id DESC"),
         'plans' => rows('SELECT id, name, days FROM br_plans WHERE is_public=1 ORDER BY sort, id'),
     ];
 }, 'admin');
@@ -123,7 +123,9 @@ route('POST', '/admin/group', function () {
     $name = str_input('name', 60);
     if ($name === '') throw new ApiError('이름을 입력하세요.', 422);
     $desc = str_input('description', 255);
-    $open = input('is_open', true) ? 1 : 0;
+    // 노출: 1 공개(목록에 보임) · 2 비공개(목록에는 안 보이고 링크·관리자 배정으로만) · 0 마감. 옛 true/false 도 받는다.
+    $v = input('is_open', 1);
+    $open = $v === true ? 1 : ($v === false ? 0 : max(0, min(2, (int)$v)));
     if ($id) {
         $goal = max(0, min(100000, int_input('week_goal', (int)val('SELECT week_goal FROM br_groups WHERE id=?', [$id]))));
         q('UPDATE br_groups SET name=?, description=?, is_open=?, week_goal=? WHERE id=?', [$name, $desc, $open, $goal, $id]);
@@ -251,7 +253,7 @@ route('POST', '/admin/group/move', function () {
 /** 가입 링크가 보여 줄 통독방 안내. 모집 중인 방만 */
 route('GET', '/rooms/public', function () {
     $g = row('SELECT g.id, g.name, g.description, g.start_date, p.name AS plan_name FROM br_groups g JOIN br_plans p ON p.id=g.plan_id
-              WHERE g.id=? AND g.is_open=1', [int_get('id')]);
+              WHERE g.id=? AND g.is_open>0', [int_get('id')]);
     if (!$g) throw new ApiError('참여할 수 없는 통독방입니다.', 404);
     return ['room' => ['id' => (int)$g['id'], 'name' => $g['name'], 'description' => $g['description'], 'plan_name' => $g['plan_name'], 'start_date' => $g['start_date']]];
 }, 'public');
