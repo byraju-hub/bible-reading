@@ -55,12 +55,15 @@
       await load();
     } catch (err) { toast(err.message); }
   }
-  async function remove() {
-    if (!confirm('공동 통독을 지울까요? 참여자의 통독과 읽은 기록은 개인 통독으로 남습니다.')) return;
+  let deleting = $state(false);
+  let busy = $state(false);
+  async function remove(members) {
+    busy = true;
     try {
-      await post('/admin/group', { id, action: 'delete' });
+      await post('/admin/group', { id, action: 'delete', members });
+      toast('통독방을 지웠습니다.');
       go('#/admin/groups');
-    } catch (err) { toast(err.message); }
+    } catch (err) { toast(err.message); } finally { busy = false; }
   }
   function download() {
     saveCsv(`${data.group.name}_${app.today}.csv`, [['이름', '소속', '진도(%)', '읽은 장', '연속(일)', '마지막 읽음', '상태'],
@@ -253,9 +256,19 @@
     </label>
     <p class="muted small">{SHOW.find((x) => x[0] === Number(data.group.is_open))?.[2]}</p>
   </section>
-  <p class="actions">
-    <button class="linkbtn danger" onclick={remove}>지우기</button>
-  </p>
+  {#if deleting}
+    <section class="card pad">
+      <h2>‘{data.group.name}’ 지우기</h2>
+      <p class="muted small">지운 방은 되돌릴 수 없습니다. 어느 쪽을 골라도 회원이 읽은 기록과 완주한 통독은 남습니다.</p>
+      <button class="btn block" disabled={busy} onclick={() => remove('remove')}>방과 참여자의 통독을 함께 정리</button>
+      <p class="muted small choice">회원 화면에서도 이 통독이 사라집니다.</p>
+      <button class="btn ghost block" disabled={busy} onclick={() => remove('keep')}>방만 지우고 개인 통독으로 남기기</button>
+      <p class="muted small choice">회원 화면에 통독표 이름({data.group.plan_name})으로 남아 혼자 이어 읽습니다.</p>
+      <p class="actions"><button class="linkbtn" onclick={() => (deleting = false)}>취소</button></p>
+    </section>
+  {:else}
+    <p class="actions"><button class="linkbtn danger" onclick={() => (deleting = true)}>지우기</button></p>
+  {/if}
 {:else}
   {#each data.groups as g (g.id)}
     <a class="card member link-card" href="#/admin/groups/{g.id}">

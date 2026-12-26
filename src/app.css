@@ -393,6 +393,7 @@ pre { background: var(--paper); border-radius: 10px; padding: 12px; font-size: 1
 
 /* 관리자: 통독방에 회원 넣기, 가입 링크 */
 .pick-list .check { margin: 0; }
+.choice { margin: 6px 0 14px; }
 .inp.gap { margin-top: 18px; }
 .rooms { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line2); }
 .rooms .actions { margin: 0 0 6px; }

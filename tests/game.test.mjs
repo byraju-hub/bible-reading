@@ -463,6 +463,33 @@ await step('통독 길은 밀려 있어도 오늘 일차부터 보인다', async
   assert.equal((await see())[0], 7);
 });
 
+await step('방을 지울 때 참여자의 통독을 남기거나 함께 정리한다', async () => {
+  const d = new Client();
+  const id = (await d.post('/auth/join', { username: 'leftover', name: '남은이', password: 'password-1' })).user.id;
+  const plan = (await admin.get('/admin/groups')).plans[0];
+  const own = (await d.post('/enroll', { plan_id: plan.id })).id;
+  const room = async () => {
+    const g = (await admin.post('/admin/group', { name: '지울 방', plan_id: plan.id, start_date: today, weekdays: 127, pace: 'fit' })).id;
+    await admin.post('/admin/group/members', { id: g, add: [id] });
+    return g;
+  };
+  const mine = async () => (await d.get('/plans')).enrollments.map((e) => [e.id, e.group_id]);
+  await d.post('/read', { book: 1, chapter: 1, on: true });
+  const g1 = await room();
+  await d.post('/admin/group', { id: g1, action: 'delete', members: 'remove' }, 403);
+  await admin.post('/admin/group', { id: g1, action: 'delete', members: 'remove' });
+  assert.deepEqual(await mine(), [[own, null]]); // 개인 통독은 그대로
+  assert.equal((await d.get('/today')).stats.chapters, 1);
+  const g2 = await room();
+  await admin.post('/admin/group', { id: g2, action: 'delete', members: 'keep' });
+  assert.equal((await mine()).length, 2);
+  // 완주한 통독은 함께 정리해도 남는다
+  const g3 = await room();
+  sql(`UPDATE br_enrollments SET status='done', finished_at=NOW() WHERE group_id=${g3}`);
+  await admin.post('/admin/group', { id: g3, action: 'delete', members: 'remove' });
+  assert.equal((await d.get('/plans')).enrollments.filter((e) => e.status === 'done').length, 1);
+});
+
 await step('같은 와이파이(같은 주소)에서 여러 명이 이어서 가입할 수 있다', async () => {
   for (let i = 0; i < 25; i++) await new Client().post('/auth/join', { username: `wifi${i}x`, name: `회원${i}`, password: 'password-1' });
   // 한도(10분에 100명)를 채우면 막힌다

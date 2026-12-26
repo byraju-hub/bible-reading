@@ -116,10 +116,17 @@ route('GET', '/admin/group', function () {
 route('POST', '/admin/group', function () {
     $id = int_input('id');
     if (str_input('action', 10) === 'delete') {
-        // 참여자의 통독은 개인 통독으로 남긴다
+        db()->beginTransaction();
+        // members=remove 면 읽는 중인 통독을 함께 정리한다. 완주한 통독과 읽은 기록은 언제나 남는다.
+        // 그렇지 않으면 참여자의 통독을 개인 통독으로 남긴다.
+        if (str_input('members', 10) === 'remove') {
+            foreach (rows("SELECT DISTINCT user_id FROM br_enrollments WHERE group_id=? AND status IN ('active','paused')", [$id]) as $m) remember_mask($m['user_id']);
+            q("UPDATE br_enrollments SET status='removed' WHERE group_id=? AND status IN ('active','paused')", [$id]);
+        }
         q('UPDATE br_enrollments SET group_id=NULL WHERE group_id=?', [$id]);
         q('DELETE FROM br_groups WHERE id=?', [$id]);
         q('DELETE FROM br_settings WHERE k=?', ["group_avg_$id"]);
+        db()->commit();
         return null;
     }
     $name = str_input('name', 60);
