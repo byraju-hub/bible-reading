@@ -80,6 +80,9 @@ a.node:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--ink-line);
 .tick { position: absolute; right: -6px; bottom: -3px; display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid var(--ink-line); border-radius: 50%; background: var(--leaf); color: #fff; font-style: normal; font-size: 13px; font-weight: 700; }
 .step small { padding: 1px 10px; border-radius: 99px; background: #fff; font-family: var(--game); font-size: 13px; white-space: nowrap; }
 .step small.now { border: 2px solid var(--ink-line); color: #1f7a34; }
+.trail-top { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 8px; margin-bottom: -8px; }
+.trail-top .trail-more { margin: 6px 0; }
+.trail-more.late { width: fit-content; border-color: var(--ink-line); color: var(--ink); font-weight: 700; text-decoration: none; }
 .trail-more { display: block; margin: 6px auto; border: 2px solid var(--line); border-radius: 99px; background: #fff; padding: 7px 16px; font-size: 13px; }
 .links-row { display: flex; justify-content: center; gap: 24px; margin: 22px 0 0; font-family: var(--game); }
 

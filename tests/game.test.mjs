@@ -130,7 +130,7 @@ await step('통독 길과 요약', async () => {
   assert.equal(home.path.current, 5);
   assert.equal(home.path.days.length, 7);
   const at = (n) => home.path.days.find((d) => d.day === n);
-  assert.equal(home.path.days[0].day, 2); // 지금 일차 앞의 3칸부터
+  assert.deepEqual([home.path.today, home.path.days[0].day, home.path.start.day, home.path.late], [1, 1, 5, null]); // 오늘(1일차)을 다 읽었으면 다음에 읽을 날
   assert.equal(at(2).left, 0);
   assert.ok(at(2).fruit !== null);
   assert.equal(at(4).left, 0);
@@ -438,6 +438,29 @@ await step('옮기는 도중 오류가 나면 원래 방에 그대로 남는다'
   sql('DROP TRIGGER br_fail');
   assert.ok((await admin.get('/admin/group', { id: x })).members.some((m) => m.user_id === cid));
   for (const g of [x, y]) await admin.post('/admin/group', { id: g, action: 'delete' });
+});
+
+await step('통독 길은 밀려 있어도 오늘 일차부터 보인다', async () => {
+  const d = new Client();
+  await d.post('/auth/join', { username: 'walker', name: '걷는이', password: 'password-1' });
+  const plan = (await d.get('/plans')).plans.find((p) => p.slug === 'd90');
+  const e = (await d.post('/enroll', { plan_id: plan.id, start_date: addDays(today, -6) })).id;
+  const see = async () => { const { path: p } = await d.get('/game/home'); return [p.today, p.days[0].day, p.days.length, p.start?.day, p.late?.day]; };
+  assert.deepEqual(await see(), [7, 6, 7, 7, 1]);
+  for (const n of [1, 2]) await readDay(d, e, n);
+  assert.deepEqual(await see(), [7, 6, 7, 7, 3]);
+  await readDay(d, e, 7); // 오늘을 다 읽으면 밀린 날로
+  assert.deepEqual(await see(), [7, 6, 7, 3, 3]);
+  assert.equal((await d.get('/game/home', { day: 2 })).path.days[0].day, 1); // 이전 길 보기
+  sql(`UPDATE br_enrollments SET start_date='${addDays(today, -88)}' WHERE id=${e}`);
+  assert.deepEqual((await see()).slice(0, 3), [89, 88, 3]);
+  sql(`UPDATE br_enrollments SET start_date='${addDays(today, -200)}' WHERE id=${e}`);
+  assert.equal((await see())[0], 90);
+  sql(`UPDATE br_enrollments SET start_date='${addDays(today, 5)}' WHERE id=${e}`);
+  assert.deepEqual((await see()).slice(0, 2), [1, 1]);
+  // 오늘이 쉬는 요일이면 다음 읽는 날
+  sql(`UPDATE br_enrollments SET pace='keep', weekdays=${127 & ~(1 << weekday(today))}, start_date='${addDays(today, -6)}' WHERE id=${e}`);
+  assert.equal((await see())[0], 7);
 });
 
 await step('같은 와이파이(같은 주소)에서 여러 명이 이어서 가입할 수 있다', async () => {

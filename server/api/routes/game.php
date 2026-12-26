@@ -12,13 +12,20 @@ function shows_activity(array $u)
     return ($p['public'] ?? true) !== false;
 }
 
-/** 통독 길: 지금 읽을 일차 앞뒤의 칸 */
+/** 길의 기준이 되는 일차: 오늘. 쉬는 날이면 다음 읽는 날, 시작 전이면 첫날, 완주했거나 일정이 끝났으면 마지막 날 */
+function path_focus(array $s)
+{
+    if ($s['status'] === 'done') return $s['days'];
+    return max(1, min($s['days'], $s['today_day'] + ($s['rest_today'] ? 1 : 0)));
+}
+/** 통독 길: 오늘과 그 앞 하루부터 7칸. $center 를 주면(이전·다음 길 보기) 그 일차를 가운데로 */
 function path_window(array $e, array $plan, array $s, array $marks, $center)
 {
     $items = enrollment_items($e, $plan);
     $current = $s['first_open'] ?: $s['days'];
-    $center = max(1, min($s['days'], $center ?: $current));
-    $from = max(1, min($center - 3, $s['days'] - 6));
+    $focus = path_focus($s);
+    // 오늘이 첫 화면에 보이도록 위에는 하루만 둔다
+    $from = $center ? max(1, min(min($s['days'], $center) - 3, $s['days'] - 6)) : max(1, $focus - 1);
     $to = min($s['days'], $from + 6);
     $cycle = token_cycle($e['user_id']);
     $days = [];
@@ -31,7 +38,14 @@ function path_window(array $e, array $plan, array $s, array $marks, $center)
             'total' => count($list), 'left' => count($left), 'next' => $left[0] ?? $list[0] ?? null,
             'fruit' => $fruit === null ? null : (int)$fruit];
     }
-    return ['id' => $s['id'], 'current' => $current, 'days' => $days];
+    // 읽으러 갈 곳: 오늘 분량이 남았으면 오늘, 다 읽었으면 못 읽은 첫 날
+    $next = function ($d) use ($items, $marks) {
+        foreach (day_items($items, $marks, $d) as $i) if (!$i['done']) return ['day' => $d, 'next' => $i];
+        return null;
+    };
+    return ['id' => $s['id'], 'current' => $current, 'today' => $focus, 'days' => $days,
+        'start' => $next($focus) ?? ($s['first_open'] ? $next($s['first_open']) : null),
+        'late' => $s['behind'] && $s['first_open'] < $focus ? $next($s['first_open']) : null];
 }
 /** n 번째 읽는 날의 날짜 */
 function reading_date_of($first, $mask, $n)
