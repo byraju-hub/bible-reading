@@ -48,7 +48,7 @@ route('POST', '/admin/user', function () {
     $action = str_input('action', 20);
     $self = (int)$u['id'] === uid();
     // 통합 로그인을 쓰면 정지·관리자·비밀번호는 raju-auth 가 정한다 (여기서 바꿔도 다음 접속 때 되돌려진다)
-    if (raju_enabled() && in_array($action, ['activate', 'block', 'role', 'reset'], true)) throw new ApiError('사용 정지, 관리자 지정, 비밀번호는 통합 로그인 관리 화면에서 바꿔 주세요.', 422);
+    if (function_exists('raju_enabled') && raju_enabled() && in_array($action, ['activate', 'block', 'role', 'reset'], true)) throw new ApiError('사용 정지, 관리자 지정, 비밀번호는 통합 로그인 관리 화면에서 바꿔 주세요.', 422);
     if ($action === 'activate') {
         q("UPDATE br_users SET status='active' WHERE id=?", [$u['id']]);
     } elseif ($action === 'block') {
