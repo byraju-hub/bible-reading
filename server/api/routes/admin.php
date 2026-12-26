@@ -78,6 +78,7 @@ route('POST', '/admin/user', function () {
         q('DELETE FROM br_highlights WHERE user_id=?', [$u['id']]);
         q('DELETE FROM br_notes WHERE user_id=?', [$u['id']]);
         q('DELETE FROM br_enrollments WHERE user_id=?', [$u['id']]);
+        q('DELETE FROM br_settings WHERE k=?', ['mask_log_' . $u['id']]);
         q('DELETE FROM br_users WHERE id=?', [$u['id']]);
         db()->commit();
     } else {
@@ -109,7 +110,7 @@ route('GET', '/admin/group', function () {
             'last_read' => $last, 'idle_days' => $last ? days_between(substr($last, 0, 10), today()) : null];
     }
     $as = ['start_date' => $g['start_date'], 'day_offset' => 0, 'weekdays' => $g['weekdays'], 'pace' => $g['pace']];
-    return ['group' => $g, 'today_day' => day_on($as, today()), 'days' => enrollment_days($as, $plan), 'members' => $members];
+    return ['group' => $g + ['code' => room_code($g['id'])], 'today_day' => day_on($as, today()), 'days' => enrollment_days($as, $plan), 'members' => $members];
 }, 'admin');
 
 route('POST', '/admin/group', function () {
@@ -190,6 +191,7 @@ route('POST', '/admin/settings', function () {
 function add_to_group($userId, array $g)
 {
     $old = row('SELECT * FROM br_enrollments WHERE user_id=? AND group_id=? ORDER BY id DESC LIMIT 1', [$userId, $g['id']]);
+    remember_mask($userId);
     if ($old) {
         if (in_array($old['status'], ['removed', 'archived'], true)) q("UPDATE br_enrollments SET status='active', finished_at=NULL WHERE id=?", [$old['id']]);
     } else {
@@ -219,6 +221,8 @@ route('POST', '/admin/group/members', function () {
     }
     $removed = 0;
     foreach ($ids('remove') as $userId) {
+        if (!val('SELECT 1 FROM br_enrollments WHERE group_id=? AND user_id=?', [$g['id'], $userId])) continue;
+        remember_mask($userId);
         $n = q("UPDATE br_enrollments SET status='removed' WHERE group_id=? AND user_id=? AND status<>'removed'", [$g['id'], $userId]);
         $removed += $n instanceof PDOStatement ? $n->rowCount() : 0;
     }
@@ -241,6 +245,7 @@ route('POST', '/admin/group/move', function () {
         if (!$u || !$inFrom) continue;
         if ($u['status'] !== 'active') { $skipped[] = $u['name'] . '(승인 전·정지)'; continue; }
         $olds = rows("SELECT id, status FROM br_enrollments WHERE group_id=? AND user_id=? AND status<>'removed'", [$from['id'], $userId]);
+        remember_mask($userId);
         q("UPDATE br_enrollments SET status='removed' WHERE group_id=? AND user_id=? AND status<>'removed'", [$from['id'], $userId]);
         if (add_to_group($userId, $to) === 'full') {
             foreach ($olds as $o) q('UPDATE br_enrollments SET status=? WHERE id=?', [$o['status'], $o['id']]);
@@ -250,10 +255,10 @@ route('POST', '/admin/group/move', function () {
     return ['moved' => $moved, 'skipped' => $skipped];
 }, 'admin');
 
-/** 가입 링크가 보여 줄 통독방 안내. 모집 중인 방만 */
+/** 가입 링크가 보여 줄 통독방 안내. 비공개 방은 링크의 코드가 맞을 때만 */
 route('GET', '/rooms/public', function () {
-    $g = row('SELECT g.id, g.name, g.description, g.start_date, p.name AS plan_name FROM br_groups g JOIN br_plans p ON p.id=g.plan_id
+    $g = row('SELECT g.id, g.name, g.description, g.start_date, g.is_open, p.name AS plan_name FROM br_groups g JOIN br_plans p ON p.id=g.plan_id
               WHERE g.id=? AND g.is_open>0', [int_get('id')]);
-    if (!$g) throw new ApiError('참여할 수 없는 통독방입니다.', 404);
+    if (!$g || !room_open($g, $_GET['code'] ?? '')) throw new ApiError('참여할 수 없는 통독방입니다.', 404);
     return ['room' => ['id' => (int)$g['id'], 'name' => $g['name'], 'description' => $g['description'], 'plan_name' => $g['plan_name'], 'start_date' => $g['start_date']]];
 }, 'public');

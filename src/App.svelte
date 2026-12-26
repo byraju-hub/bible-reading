@@ -1,5 +1,5 @@
 <script>
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { app, boot, isCharacter, refreshGame, toast } from './lib/state.svelte.js';
   import { post } from './lib/api.js';
   import { route, go } from './lib/router.svelte.js';
@@ -49,11 +49,17 @@
     if (app.ready && character) refreshGame();
   });
 
-  let joining = 0; // 같은 링크로 두 번 들어가지 않게
+  // 통독방 가입 링크(#/join?g=번호&k=코드): 방에 들어간 뒤에 첫 화면을 그린다
+  let entering = $state(false);
+  const invited = $derived((page === 'login' || page === 'join') && Number(route.query.g ?? 0) > 0);
   $effect(() => {
     if (app.ready && app.user && (page === 'login' || page === 'join')) {
       const g = Number(route.query.g ?? 0);
-      if (g && joining !== g) (joining = g, post('/enroll', { group_id: g })).then(() => toast('통독방에 들어왔어요.')).catch((e) => toast(e.message));
+      if (g && !untrack(() => entering)) {
+        entering = true;
+        post('/enroll', { group_id: g, code: route.query.k ?? '' })
+          .then(() => toast('통독방에 들어왔어요.')).catch((e) => toast(e.message)).finally(() => (entering = false));
+      }
       go('#/', true);
     }
   });
@@ -68,6 +74,8 @@
   <div class="center"><p class="muted">불러오는 중…</p></div>
 {:else if !app.user}
   <Auth mode={page === 'join' ? 'join' : 'login'} />
+{:else if entering || invited}
+  <div class="center"><p class="muted">통독방에 들어가는 중…</p></div>
 {:else}
   <header class="top">
     <a class="brand" href="#/"><img src="icon.svg" alt="" width="28" height="28" /><span>{app.site.site_name}</span></a>

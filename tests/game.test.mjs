@@ -351,20 +351,76 @@ await step('통독방 노출: 비공개는 회원 목록에 안 보이고 링크
   assert.equal(await listed(), true);
   await admin.post('/admin/group', { id: gid, name: '겨울 통독', is_open: 2 });
   assert.equal(await listed(), false);
-  assert.equal((await anon.get('/rooms/public', { id: gid })).room.name, '겨울 통독');
+  // 방 번호만으로는 이름도 볼 수 없고 들어올 수도 없다
+  const { code } = (await admin.get('/admin/group', { id: gid })).group;
+  assert.match(code, /^[0-9a-f]{12}$/);
+  await anon.get('/rooms/public', { id: gid }, 404);
+  await anon.get('/rooms/public', { id: gid, code: 'x' }, 404);
+  await anon.get('/rooms/public', { id: gid, 'code[]': code }, 404);
+  await c.post('/enroll', { group_id: gid }, 404);
+  await c.post('/enroll', { group_id: gid, code: [code] }, 404);
+  await c.post('/enroll', { group_id: gid, code: '000000000000' }, 404);
+  assert.equal((await anon.get('/rooms/public', { id: gid, code })).room.name, '겨울 통독');
   assert.equal((await admin.get('/admin/groups')).groups.find((g) => g.id === gid).is_open, 2);
-  // 링크를 아는 회원은 비공개 방에도 들어온다
-  const eid = (await c.post('/enroll', { group_id: gid })).id;
+  // 가입 링크(코드 포함)를 받은 회원은 비공개 방에도 들어온다. 이미 참여 중이면 코드가 없어도 된다
+  const eid = (await c.post('/enroll', { group_id: gid, code })).id;
+  assert.equal((await c.post('/enroll', { group_id: gid })).id, eid);
   assert.ok(eid);
   await admin.post('/admin/group/members', { id: gid, remove: [cid] });
   await admin.post('/admin/group', { id: gid, name: '겨울 통독', is_open: 0 });
   assert.equal(await listed(), false);
   await anon.get('/rooms/public', { id: gid }, 404);
-  await c.post('/enroll', { group_id: gid }, 404);
+  await c.post('/enroll', { group_id: gid, code }, 404);
   // 주간 목표를 저장해도 노출 설정은 그대로
   await admin.post('/admin/group', { id: gid, name: '겨울 통독', is_open: 2, week_goal: 200 });
   await admin.post('/admin/group', { id: gid, name: '겨울 통독', is_open: 1, week_goal: 200 });
   assert.equal(await listed(), true);
+});
+
+await step('쉬는 요일이 다른 방으로 옮기거나 빼도 지난 연속일이 줄지 않는다', async () => {
+  const d = new Client();
+  const id = (await d.post('/auth/join', { username: 'streaker', name: '연속이', password: 'password-1' })).user.id;
+  const plan = (await admin.get('/admin/groups')).plans[0];
+  const room = async (name, weekdays) => (await admin.post('/admin/group', { name, plan_id: plan.id, start_date: addDays(today, -30), weekdays, pace: 'fit' })).id;
+  // 이틀 전 요일만 쉬는 방: 그날(9일 전도 같은 요일)은 안 읽었다
+  const rest = await room('쉬는 날 있는 방', 127 & ~(1 << weekday(addDays(today, -2))));
+  const daily = await room('매일 방', 127);
+  await d.post('/enroll', { group_id: rest });
+  for (let i = 1; i <= 12; i++) if (i !== 2 && i !== 9) sql(`INSERT INTO br_marks (user_id, book, chapter, read_at) VALUES (${id}, 66, ${i}, '${addDays(today, -i)} 08:00:00')`);
+  const streak = async () => (await d.get('/game/summary')).streak;
+  const seen = async () => { const s = await d.get('/game/streak'); return [s.streak, s.longest, (await d.get('/today')).stats.streak]; };
+  assert.equal(await streak(), 10);
+  await admin.post('/admin/group/move', { from: rest, to: daily, users: [id] });
+  assert.deepEqual(await seen(), [10, 10, 10]);
+  assert.equal((await admin.get('/admin/group', { id: daily })).members[0].streak, 10);
+  await admin.post('/admin/group/members', { id: daily, remove: [id] });
+  assert.equal(await streak(), 10);
+  // 옮긴 뒤에 매일 방에서 빠진 날은 끊긴다: 옮긴 날을 6일 전으로 돌리면 이틀 전이 빠진 날이 된다
+  await admin.post('/admin/group/members', { id: daily, add: [id] });
+  sql(`UPDATE br_settings SET v=REPLACE(v, '${today}', '${addDays(today, -6)}') WHERE k='mask_log_${id}'`);
+  assert.equal(await streak(), 1);
+  assert.equal((await d.get('/game/streak')).longest, 9);
+  // 매일 방에서 끊긴 기록은 쉬는 방으로 옮겨도 되살아나지 않는다
+  await admin.post('/admin/group/move', { from: daily, to: rest, users: [id] });
+  assert.equal(await streak(), 1);
+  await admin.post('/admin/user', { id, action: 'delete' });
+  assert.equal(sql(`SELECT COUNT(*) FROM br_settings WHERE k='mask_log_${id}'`).trim(), '0');
+  for (const g of [rest, daily]) await admin.post('/admin/group', { id: g, action: 'delete' });
+});
+
+await step('같은 와이파이(같은 주소)에서 여러 명이 이어서 가입할 수 있다', async () => {
+  for (let i = 0; i < 25; i++) await new Client().post('/auth/join', { username: `wifi${i}x`, name: `회원${i}`, password: 'password-1' });
+  // 한도(10분에 100명)를 채우면 막힌다
+  const ip = sql("SELECT k FROM br_attempts WHERE kind='join' LIMIT 1").trim();
+  sql(`INSERT INTO br_attempts (kind, k, at) VALUES ${Array(100).fill(`('join','${ip}',(SELECT x FROM (SELECT MAX(at) AS x FROM br_attempts) y))`).join(',')}`);
+  await new Client().post('/auth/join', { username: 'wifi-over', name: '초과', password: 'password-1' }, 429);
+  sql("DELETE FROM br_attempts WHERE kind='join'");
+});
+
+await step('관리자의 회원 관리: 초기화·역할·정지·승인', async () => {
+  for (const x of [{ action: 'reset' }, { action: 'role', role: 'member' }, { action: 'block' }, { action: 'activate' }]) await admin.post('/admin/user', { id: bid, ...x });
+  const { password } = await admin.post('/admin/user', { id: bid, action: 'reset' });
+  await b.post('/auth/login', { username: 'hajun', password });
 });
 
 await step('회원을 지우면 그 회원의 열매는 지우고 받은 선물은 남는다', async () => {

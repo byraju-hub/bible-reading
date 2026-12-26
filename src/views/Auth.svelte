@@ -12,12 +12,14 @@
   let error = $state('');
   let busy = $state(false);
   let pending = $state(false);
-  // 통독방 가입 링크(#/join?g=번호)로 들어왔을 때
+  // 통독방 가입 링크(#/join?g=번호&k=코드)로 들어왔을 때
   const roomId = Number(route.query.g ?? 0);
+  // 로그인과 회원가입 사이를 오가도 방 정보가 남게
+  const invite = roomId ? `?${new URLSearchParams({ g: roomId, k: route.query.k ?? '' })}` : '';
   let room = $state(null);
   onMount(async () => {
     if (!roomId) return;
-    try { room = (await get('/rooms/public', { id: roomId })).room; } catch { room = null; }
+    try { room = (await get('/rooms/public', { id: roomId, code: route.query.k ?? '' })).room; } catch { room = null; }
   });
 
   async function submit(e) {
@@ -49,7 +51,7 @@
   {#if pending}
     <h1>가입 신청을 받았어요</h1>
     <p class="muted">관리자가 승인하면 로그인할 수 있습니다.</p>
-    <a class="btn block" href="#/login" onclick={() => (pending = false)}>로그인 화면으로</a>
+    <a class="btn block" href="#/login{invite}" onclick={() => (pending = false)}>로그인 화면으로</a>
   {:else}
     <h1>{#if mode === 'join'}회원가입{:else}말씀과 함께하는<br />하루를 시작해요{/if}</h1>
     <p class="muted"><b class="sitename">{app.site.site_name}</b><br />로그인하면 읽은 곳이 저장됩니다.</p>
@@ -87,9 +89,9 @@
     {#if !app.site.raju}
     <p class="alt">
       {#if mode === 'join'}
-        이미 계정이 있나요? <a href="#/login">로그인</a>
+        이미 계정이 있나요? <a href="#/login{invite}">로그인</a>
       {:else if app.site.join_mode !== 'closed'}
-        처음이세요? <a href="#/join">회원가입</a>
+        처음이세요? <a href="#/join{invite}">회원가입</a>
       {/if}
     </p>
     <p class="alt small">비밀번호를 잊으면 관리자에게 초기화를 요청하세요.</p>

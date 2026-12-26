@@ -55,7 +55,7 @@ route('GET', '/game/home', function () {
     migrate();
     $me = uid();
     $marks = user_marks($me);
-    $mask = reading_mask($me);
+    $mask = mask_rule($me);
     $dates = read_dates($me);
     $streak = current_streak($dates, $mask, today());
     $list = [];
@@ -95,7 +95,7 @@ route('GET', '/game/streak', function () {
     $month = (string)($_GET['m'] ?? substr(today(), 0, 7));
     if (!valid_date("$month-01")) throw new ApiError('날짜를 확인하세요.', 422);
     $me = uid();
-    $mask = reading_mask($me);
+    $mask = mask_rule($me);
     $dates = read_dates($me);
     $streak = current_streak($dates, $mask, today());
     $days = [];
@@ -105,7 +105,7 @@ route('GET', '/game/streak', function () {
         if (array_key_exists($t['earn_date'], $days)) $days[$t['earn_date']] = (int)$t['fruit'];
     }
     return ['today' => today(), 'month' => $month, 'streak' => $streak, 'longest' => longest_streak($dates, $mask),
-        'weekdays' => $mask, 'days' => $days ?: new stdClass(),
+        'weekdays' => $mask['now'], 'days' => $days ?: new stdClass(),
         'next_bonus' => BR_BONUS_EVERY - $streak % BR_BONUS_EVERY, 'bonus_every' => BR_BONUS_EVERY];
 });
 
@@ -234,7 +234,7 @@ route('GET', '/admin/awards', function () {
             'earned' => (int)val('SELECT COUNT(*) FROM br_tokens WHERE user_id=? AND active=1 AND earn_date BETWEEN ? AND ?', [$u['id'], $from, $to]),
             'sent' => (int)val('SELECT COALESCE(SUM(qty),0) FROM br_gifts WHERE from_user=? AND created_at BETWEEN ? AND ?', array_merge([$u['id']], $span)),
             'received' => (int)val('SELECT COALESCE(SUM(qty),0) FROM br_gifts WHERE to_user=? AND created_at BETWEEN ? AND ?', array_merge([$u['id']], $span)),
-            'streak' => longest_streak($dates, reading_mask($u['id'])), 'days' => count($dates)];
+            'streak' => longest_streak($dates, mask_rule($u['id'])), 'days' => count($dates)];
     }
     usort($out, function ($a, $b) { return [$b['earned'], $b['streak'], $a['name']] <=> [$a['earned'], $a['streak'], $b['name']]; });
     return ['from' => $from, 'to' => $to, 'rows' => $out, 'groups' => rows('SELECT id, name FROM br_groups ORDER BY (is_open>0) DESC, id DESC')];

@@ -114,7 +114,8 @@ route('POST', '/auth/join', function () {
     $mode = setting('join_mode', 'open');
     if ($mode === 'closed') throw new ApiError('지금은 가입을 받지 않습니다.', 403);
     $ip = client_ip();
-    if (too_many('join', $ip, 10)) throw new ApiError('잠시 후에 다시 시도하세요.', 429);
+    // 교회 와이파이에서는 모두 같은 주소로 보이므로 넉넉하게
+    if (too_many('join', $ip, 100)) throw new ApiError('잠시 후에 다시 시도하세요.', 429);
     $username = mb_strtolower(str_input('username', 50));
     $name = str_input('name', 50);
     $pw = (string)input('password', '');

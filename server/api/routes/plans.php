@@ -13,7 +13,7 @@ function visible_plan($id)
     if (!$p) throw new ApiError('없는 통독표입니다.', 404);
     if ($p['is_public'] || (int)$p['created_by'] === uid() || current_user()['role'] === 'admin'
         || val("SELECT 1 FROM br_enrollments WHERE user_id=? AND plan_id=? AND status NOT IN ('removed','archived') LIMIT 1", [uid(), $id])
-        || val('SELECT 1 FROM br_groups WHERE plan_id=? AND is_open>0 LIMIT 1', [$id])) return $p;
+        || val('SELECT 1 FROM br_groups WHERE plan_id=? AND is_open=1 LIMIT 1', [$id])) return $p;
     throw new ApiError('없는 통독표입니다.', 404);
 }
 function my_enrollment($id)
@@ -96,8 +96,11 @@ route('POST', '/enroll', function () {
     $gid = int_input('group_id');
     if ($gid) {
         $g = row('SELECT * FROM br_groups WHERE id=? AND is_open>0', [$gid]);
-        if (!$g) throw new ApiError('참여할 수 없는 공동 통독입니다.', 404);
-        $old = row('SELECT * FROM br_enrollments WHERE user_id=? AND group_id=? ORDER BY id DESC LIMIT 1', [uid(), $gid]);
+        $old = $g ? row('SELECT * FROM br_enrollments WHERE user_id=? AND group_id=? ORDER BY id DESC LIMIT 1', [uid(), $gid]) : null;
+        // 비공개 방은 가입 링크의 코드가 있어야 한다(지금 참여 중인 회원과 관리자는 없어도 됨)
+        $in = $old && $old['status'] !== 'removed';
+        if (!$g || (!$in && current_user()['role'] !== 'admin' && !room_open($g, input('code')))) throw new ApiError('참여할 수 없는 공동 통독입니다.', 404);
+        remember_mask(uid());
         if ($old) {
             // 나갔다가 다시 참여하면 읽은 기록을 이어서
             if (in_array($old['status'], ['removed', 'archived'], true)) q("UPDATE br_enrollments SET status='active', finished_at=NULL WHERE id=?", [$old['id']]);
@@ -119,6 +122,7 @@ route('POST', '/enroll', function () {
     if ((int)val("SELECT COUNT(*) FROM br_enrollments WHERE user_id=? AND status IN ('active','paused')", [uid()]) >= 10) {
         throw new ApiError('동시에 진행하는 통독은 10개까지입니다.', 422);
     }
+    remember_mask(uid());
     q('INSERT INTO br_enrollments (user_id, plan_id, group_id, start_date, weekdays, pace, status, created_at) VALUES (?,?,?,?,?,?,?,?)',
         [uid(), $planId, $gid ?: null, $start, $mask, $pace, 'active', now()]);
     $id = last_id();
@@ -129,6 +133,7 @@ route('POST', '/enroll', function () {
 route('POST', '/enroll/update', function () {
     $e = my_enrollment(int_input('id'));
     $action = str_input('action', 20);
+    remember_mask(uid());
     if ($action === 'pause' && $e['status'] === 'active') {
         if ($e['group_id']) throw new ApiError('공동 통독은 일시정지할 수 없습니다.', 422);
         q("UPDATE br_enrollments SET status='paused', paused_at=? WHERE id=?", [today(), $e['id']]);

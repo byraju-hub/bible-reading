@@ -16,9 +16,41 @@ define('BR_MOODS', ['point', 'peek', 'wait', 'rocket', 'crown', 'love', 'shock',
 /** 읽는 요일: 진행 중인 통독 가운데 하나라도 읽는 요일. 통독이 없으면 매일 */
 function reading_mask($userId)
 {
+    return plan_mask($userId) ?: BR_ALL_DAYS;
+}
+/** 통독이 없으면 0, 있으면 지금 읽는 요일 */
+function plan_mask($userId)
+{
     $mask = 0;
     foreach (rows("SELECT weekdays FROM br_enrollments WHERE user_id=? AND status IN ('active','done')", [$userId]) as $e) $mask |= (int)$e['weekdays'];
-    return $mask ?: BR_ALL_DAYS;
+    return $mask;
+}
+function mask_log($userId) { return json_decode(setting("mask_log_$userId", '[]'), true) ?: []; }
+/**
+ * 참여·탈퇴·옮기기·요일 변경처럼 읽는 요일이 달라질 수 있는 일을 하기 "전에" 부른다.
+ * 지금까지의 요일을 [이 날짜 전까지, 요일]로 적어 두어, 지난 쉬는 날이 나중에 빠진 날로 바뀌지 않게 한다.
+ */
+function remember_mask($userId)
+{
+    $log = mask_log($userId);
+    $last = count($log) - 1;
+    // 오늘 이미 적었으면 어제까지의 요일은 그대로(통독이 없었다고 적힌 날은 첫 통독의 요일로 채운다)
+    if ($last >= 0 && $log[$last][0] >= today() && $log[$last][1]) return;
+    $mask = plan_mask($userId);
+    if ($last >= 0 && $log[$last][0] >= today()) $log[$last][1] = $mask;
+    elseif ($last >= 0 && $log[$last][1] === $mask) $log[$last][0] = today();
+    else $log[] = [today(), $mask];
+    set_setting("mask_log_$userId", json_encode(array_slice($log, -60)));
+}
+/** 연속일 계산에 쓰는 요일 규칙: 지난 기간별 요일 + 지금 요일 */
+function mask_rule($userId) { return ['log' => mask_log($userId), 'now' => reading_mask($userId)]; }
+/** 그날이 읽는 날이었는지. $mask 는 요일 값이나 mask_rule() */
+function was_reading_date($date, $mask)
+{
+    if (!is_array($mask)) return is_reading_date($date, $mask);
+    // 통독이 없던 기간(0)은 그다음 요일을 따른다
+    foreach ($mask['log'] as [$until, $m]) if ($date < $until && $m) return is_reading_date($date, $m);
+    return is_reading_date($date, $mask['now']);
 }
 /** 읽은 날짜(최근 것부터). 지난 통독 기록도 포함 */
 function read_dates($userId)
@@ -35,7 +67,7 @@ function current_streak(array $datesDesc, $mask, $end)
     $n = 0;
     while ($d >= $first) {
         if (isset($read[$d])) $n++;
-        elseif (is_reading_date($d, $mask)) break;
+        elseif (was_reading_date($d, $mask)) break;
         $d = date_add_days($d, -1);
     }
     return $n;
@@ -49,11 +81,11 @@ function longest_streak(array $dates, $mask)
     $best = $run = 0;
     for ($d = min($dates); $d <= $last; $d = date_add_days($d, 1)) {
         if (isset($read[$d])) $best = max($best, ++$run);
-        elseif (is_reading_date($d, $mask)) $run = 0;
+        elseif (was_reading_date($d, $mask)) $run = 0;
     }
     return $best;
 }
-function user_streak($userId) { return current_streak(read_dates($userId), reading_mask($userId), today()); }
+function user_streak($userId) { return current_streak(read_dates($userId), mask_rule($userId), today()); }
 
 // ---------- 열매 ----------
 

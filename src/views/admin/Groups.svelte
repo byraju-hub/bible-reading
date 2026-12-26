@@ -71,7 +71,7 @@
   let everyone = $state(null);
   let query = $state('');
   let picked = $state({});
-  const link = $derived(`${location.origin}${location.pathname}#/join?g=${id}`);
+  const link = $derived(`${location.origin}${location.pathname}#/join?g=${id}&k=${data?.group.code ?? ''}`);
   const inRoom = $derived(new Set((data?.members ?? []).map((m) => m.user_id)));
   const candidates = $derived(
     (everyone ?? []).filter((u) => u.status === 'active' && !inRoom.has(u.id)

@@ -125,6 +125,22 @@ function group_stats($groupId)
     return $memo[$groupId] = ['members' => $n, 'average' => $average];
 }
 
+/** 통독방 가입 링크의 코드. 비공개 방은 이 코드가 있어야 들어온다(방 번호만으로는 추측할 수 있어서) */
+function room_code($groupId)
+{
+    $secret = setting('room_secret', '');
+    if ($secret === '') {
+        q('INSERT IGNORE INTO br_settings (k, v) VALUES (?, ?)', ['room_secret', bin2hex(random_bytes(32))]);
+        $secret = setting('room_secret', '');
+    }
+    return substr(hash_hmac('sha256', 'room:' . (int)$groupId, $secret), 0, 12);
+}
+/** 공개 방은 누구나, 비공개 방은 링크의 코드가 맞을 때만 */
+function room_open(array $g, $code)
+{
+    return (int)$g['is_open'] === 1 || ((int)$g['is_open'] === 2 && is_string($code) && hash_equals(room_code($g['id']), $code));
+}
+
 /** 공동 통독이면 요약에 현황을 붙인다 */
 function with_group_stats(array $s)
 {
@@ -189,7 +205,7 @@ function user_stats($userId)
     return [
         'chapters' => count(read_chapters($userId)),
         'days' => count($dates),
-        'streak' => current_streak($dates, reading_mask($userId), today()),
+        'streak' => current_streak($dates, mask_rule($userId), today()),
     ];
 }
 

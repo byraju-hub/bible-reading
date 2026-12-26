@@ -41,6 +41,7 @@ route('POST', '/cycle/restart', function () {
     q('INSERT INTO br_cycles (user_id, from_date, to_date, chapters, plans, created_at) VALUES (?,?,?,?,?,?)',
         [$uid, $p['from'], $p['to'], $p['chapters'], mb_substr(implode(', ', $done), 0, 255), now()]);
     q('UPDATE br_marks SET cycle=? WHERE user_id=? AND cycle=0', [last_id(), $uid]);
+    remember_mask($uid);
     // 완주한 통독은 보관한다(공동 통독 현황에는 완주로 남는다). 진행 중인 통독은 그대로 두고 표시만 비워진다.
     q("UPDATE br_enrollments SET status='archived' WHERE user_id=? AND status='done'", [$uid]);
     db()->commit();
