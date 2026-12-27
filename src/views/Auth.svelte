@@ -1,7 +1,7 @@
 <script>
   import { post } from '../lib/api.js';
   import { app, setUser } from '../lib/state.svelte.js';
-  import { go, route } from '../lib/router.svelte.js';
+  import { go, keepInvite, route } from '../lib/router.svelte.js';
   import { onMount } from 'svelte';
   import { get } from '../lib/api.js';
   import Icon from '../components/Icon.svelte';
@@ -59,7 +59,7 @@
       <p class="room-note"><b>{room.name}</b> 통독방에 {mode === 'join' ? '가입하면 바로 함께 읽어요' : '들어갑니다'}.{room.description ? ` ${room.description}` : ''}</p>
     {/if}
     {#if app.site.raju}
-      <a class="btn block" href={app.site.raju.login_url}>교회 통합 로그인으로 계속</a>
+      <a class="btn block" href={app.site.raju.login_url} onclick={() => roomId && keepInvite(roomId, route.query.k ?? '')}>교회 통합 로그인으로 계속</a>
       <p class="alt small">교회 홈페이지와 같은 계정으로 로그인합니다.<br />처음이면 그쪽에서 가입해 주세요.</p>
     {:else if mode === 'join' && app.site.join_mode === 'closed'}
       <p class="msg err">지금은 가입을 받지 않습니다.</p>

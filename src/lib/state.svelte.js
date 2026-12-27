@@ -1,4 +1,5 @@
 import { get, post, setUnauthorized } from './api.js';
+import { resumeInvite } from './router.svelte.js';
 
 const ME_KEY = 'br-me';
 const PREF_DEFAULT = { font: 17, theme: 'system', mode: 'character', celebrate: true, sound: true, public: true };
@@ -129,6 +130,7 @@ export async function boot() {
     app.characters = me.characters ?? {};
     app.today = me.today;
     document.title = me.site.site_name;
+    if (me.site.raju) resumeInvite();
     await setUser(me.user);
     app.ready = true;
   } catch (e) {

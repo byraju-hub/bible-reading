@@ -2,7 +2,7 @@
   import { onMount, untrack } from 'svelte';
   import { app, boot, isCharacter, refreshGame, toast } from './lib/state.svelte.js';
   import { post } from './lib/api.js';
-  import { route, go } from './lib/router.svelte.js';
+  import { route, go, dropInvite } from './lib/router.svelte.js';
   import Icon from './components/Icon.svelte';
   import Footer from './components/Footer.svelte';
   import Fruit from './components/Fruit.svelte';
@@ -62,7 +62,8 @@
       if (g && !untrack(() => entering)) {
         entering = true;
         post('/enroll', { group_id: g, code: route.query.k ?? '' })
-          .then(() => toast('통독방에 들어왔어요.')).catch((e) => toast(e.message)).finally(() => (entering = false));
+          .then(() => { dropInvite(); toast('통독방에 들어왔어요.'); })
+          .catch((e) => { if (e.code !== 'offline') dropInvite(); toast(e.message); }).finally(() => (entering = false));
       }
       go('#/', true);
     }
