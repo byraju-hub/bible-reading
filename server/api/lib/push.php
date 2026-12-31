@@ -2,6 +2,7 @@
 // 휴대폰 알림(웹 푸시): 기기 등록 저장, 암호화(RFC 8291)와 서명(RFC 8292), 보내기, 매일 읽기 알림.
 // 매일 알림은 바깥 예약 실행이 10분마다 POST /push/tick 을 부르면 나간다(.github/workflows/push-tick.yml).
 
+define('BR_PUSH_AT', '08:00');      // 매일 알림의 처음 시각
 define('BR_PUSH_LATE', 3 * 3600);  // 정한 시각에서 이만큼 지나면 그날은 보내지 않는다
 define('BR_PUSH_DEVICES', 10);     // 회원 한 명의 기기 수
 define('BR_PUSH_BATCH', 200);      // 한 번 실행에 보내는 회원 수
@@ -25,7 +26,7 @@ function push_tables()
         db()->exec("CREATE TABLE IF NOT EXISTS br_push_prefs (
   user_id INT UNSIGNED PRIMARY KEY,
   daily TINYINT NOT NULL DEFAULT 1,
-  daily_at CHAR(5) NOT NULL DEFAULT '07:00',
+  daily_at CHAR(5) NOT NULL,
   daily_done DATE NULL,
   gift TINYINT NOT NULL DEFAULT 1
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
@@ -45,7 +46,7 @@ function push_forget($userId)
 function push_prefs($userId)
 {
     $p = row('SELECT * FROM br_push_prefs WHERE user_id=?', [$userId]);
-    return ['daily' => $p ? (bool)$p['daily'] : true, 'daily_at' => $p ? $p['daily_at'] : '07:00', 'gift' => $p ? (bool)$p['gift'] : true];
+    return ['daily' => $p ? (bool)$p['daily'] : true, 'daily_at' => $p ? $p['daily_at'] : BR_PUSH_AT, 'gift' => $p ? (bool)$p['gift'] : true];
 }
 
 /** 예약 실행의 열쇠. 설치 키에서 만들어 따로 저장하지 않는다 */

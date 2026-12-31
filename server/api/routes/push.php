@@ -30,7 +30,7 @@ route('POST', '/push/on', function () {
        ON DUPLICATE KEY UPDATE user_id=VALUES(user_id), p256dh=VALUES(p256dh), auth=VALUES(auth)', [uid(), $hash, $endpoint, $p256dh, $auth, now()]);
     // 처음 켠 날 이미 지난 시각의 알림이 바로 따라오지 않게 한다
     $at = push_prefs(uid())['daily_at'];
-    q('INSERT IGNORE INTO br_push_prefs (user_id, daily_done) VALUES (?,?)', [uid(), $at <= date('H:i') ? today() : null]);
+    q('INSERT IGNORE INTO br_push_prefs (user_id, daily_at, daily_done) VALUES (?,?,?)', [uid(), $at, $at <= date('H:i') ? today() : null]);
     $old = array_slice(array_column(rows('SELECT id FROM br_push_devices WHERE user_id=? ORDER BY id DESC', [uid()]), 'id'), BR_PUSH_DEVICES);
     foreach ($old as $id) q('DELETE FROM br_push_devices WHERE id=?', [$id]);
     return push_state();

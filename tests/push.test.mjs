@@ -126,9 +126,10 @@ await step('푸시 서버가 아닌 주소와 잘못된 열쇠는 받지 않는�
 let vapid;
 await step('켜고 시험 알림: 기기만 내용을 풀 수 있고 서명이 맞다', async () => {
   const first = await a.get('/push');
-  assert.deepEqual([first.daily, first.daily_at, first.gift, first.devices, first.scheduled, 'last_tick' in first], [true, '07:00', true, [], false, false]);
+  assert.deepEqual([first.daily, first.daily_at, first.gift, first.devices, first.scheduled, 'last_tick' in first], [true, '08:00', true, [], false, false]);
   vapid = first.key;
   await a.post('/push/on', phone.sub);
+  assert.equal(sql(`SELECT daily_at FROM br_push_prefs WHERE user_id=${aid}`), '08:00');
   await a.post('/push/on', phone.sub); // 두 번 눌러도 하나
   assert.equal((await a.post('/push/on', tablet.sub)).devices.length, 2);
   await a.post('/push/test');
@@ -157,7 +158,7 @@ await step('암호화를 여러 번 해도 늘 풀린다(앞자리가 0인 열�
 });
 
 await step('매일 알림: 정한 시각이 되면 안 읽은 사람에게 하루 한 번', async () => {
-  assert.deepEqual((await tick()).got, []); // 07:00 은 이미 지난 시각이라 오늘은 없다(지금 12시)
+  assert.deepEqual((await tick()).got, []); // 08:00 은 이미 지난 시각이라 오늘은 없다(지금 12시)
   assert.equal((await a.get('/push')).scheduled, true);
   await a.post('/push/prefs', { daily_at: at(13) });
   assert.equal((await tick()).got.length, 0); // 아직
