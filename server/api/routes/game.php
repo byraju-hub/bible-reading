@@ -138,12 +138,12 @@ route('GET', '/game/together', function () {
     foreach ($groups as $x) if ((int)$x['id'] === int_get('g')) $g = $x;
     $list = rows("SELECT e.*, u.name, u.prefs FROM br_enrollments e JOIN br_users u ON u.id=e.user_id
         WHERE e.group_id=? AND e.status<>'removed' AND u.status='active' ORDER BY u.name, u.id, e.id", [$g['id']]);
-    $plan = $list ? plan_row($list[0]['plan_id']) : null;
     $since = date('Y-m-d 00:00:00', strtotime('-6 days'));
     $members = $feed = $names = [];
     foreach ($list as $e) {
         $id = (int)$e['user_id'];
         $open = $id === $me || shows_activity($e);
+        $plan = plan_row($e['plan_id']);
         $s = member_summary($e, $plan, load_marks($id));
         $last = val('SELECT MAX(read_at) FROM br_marks WHERE user_id=?', [$id]);
         $idle = $last ? days_between(substr($last, 0, 10), today()) : null;

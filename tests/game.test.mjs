@@ -490,6 +490,40 @@ await step('방을 지울 때 참여자의 통독을 남기거나 함께 정리�
   assert.equal((await d.get('/plans')).enrollments.filter((e) => e.status === 'done').length, 1);
 });
 
+await step('방의 통독표를 바꾸면 참여자에게도 적용되고 기록·완주는 남는다', async () => {
+  const plans = (await admin.get('/admin/plans')).plans;
+  const [p1, p2] = ['otnt-1y', 'canon-1y'].map((s) => plans.find((p) => p.slug === s).id);
+  const join = async (username) => { const c = new Client(); return [c, (await c.post('/auth/join', { username, name: username, password: 'password-1' })).user.id]; };
+  const [x, xid] = await join('planx');
+  const [, yid] = await join('plany');
+  const [z, zid] = await join('planz');
+  const g = (await admin.post('/admin/group', { name: '바꿀 방', plan_id: p1, start_date: today, weekdays: 126, pace: 'fit' })).id;
+  await admin.post('/admin/group/members', { id: g, add: [xid, yid, zid] });
+  const own = (await x.post('/enroll', { plan_id: p1 })).id; // 같은 통독표의 개인 통독은 바뀌지 않아야 한다
+  await x.post('/read', { book: 1, chapter: 1, on: true });
+  sql(`UPDATE br_enrollments SET status='archived', finished_at=NOW() WHERE group_id=${g} AND user_id=${yid}`);
+  await admin.post('/admin/group/members', { id: g, remove: [zid] });
+  const tokens = sql(`SELECT COUNT(*) FROM br_tokens WHERE user_id=${xid} AND active=1`);
+  const change = (plan_id, code, who = admin, id = g) => who.post('/admin/group', { id, action: 'plan', plan_id }, code);
+  await change(p2, 403, x);
+  await change(p1, 422);
+  await change(99999, 422);
+  await change(p2, 404, admin, 99999);
+  assert.equal((await change(p2)).changed, 1);
+  const mine = (await x.get('/plans')).enrollments;
+  assert.deepEqual([mine.find((e) => e.group_id === g).plan_id, mine.find((e) => e.id === own).plan_id], [p2, p1]);
+  assert.equal(mine.find((e) => e.group_id === g).done, 1);
+  assert.equal(sql(`SELECT COUNT(*) FROM br_tokens WHERE user_id=${xid} AND active=1`), tokens);
+  const d = await admin.get('/admin/group', { id: g });
+  assert.deepEqual([d.group.plan_name, d.group.start_date, d.group.weekdays, d.members.length], ['성경 순서 1년 1독', today, 126, 2]);
+  assert.ok(d.members.find((m) => m.user_id === yid).finished);
+  assert.equal((await x.get('/game/together', { g })).members.length, 2);
+  // 나갔던 사람이 돌아오면 새 통독표로
+  await z.post('/enroll', { group_id: g });
+  assert.equal((await z.get('/plans')).enrollments[0].plan_id, p2);
+  await admin.post('/admin/group', { id: g, action: 'delete', members: 'remove' });
+});
+
 await step('같은 와이파이(같은 주소)에서 여러 명이 이어서 가입할 수 있다', async () => {
   for (let i = 0; i < 25; i++) await new Client().post('/auth/join', { username: `wifi${i}x`, name: `회원${i}`, password: 'password-1' });
   // 한도(10분에 100명)를 채우면 막힌다

@@ -109,7 +109,11 @@
   const moveIds = $derived(Object.keys(moveSel).filter((k) => moveSel[k]).map(Number));
   onMount(async () => {
     if (!id) return;
-    try { otherRooms = (await get('/admin/groups')).groups.map((g) => ({ id: Number(g.id), name: g.name })).filter((g) => g.id !== Number(id)); } catch { /* 옮기기만 못 씀 */ }
+    try {
+      const all = await get('/admin/groups');
+      plans = all.plans;
+      otherRooms = all.groups.map((g) => ({ id: Number(g.id), name: g.name })).filter((g) => g.id !== Number(id));
+    } catch { /* 옮기기와 통독표 바꾸기만 못 씀 */ }
   });
   async function moveMembers() {
     const room = otherRooms.find((g) => g.id === target);
@@ -121,6 +125,20 @@
       moveSel = {};
       await load();
     } catch (err) { toast(err.message); }
+  }
+  // 통독표 바꾸기
+  let plans = $state([]);
+  let newPlan = $state(0);
+  async function changePlan() {
+    const p = plans.find((x) => x.id === newPlan);
+    if (!p || !confirm(`통독표를 ‘${data.group.plan_name}’에서 ‘${p.name}’(으)로 바꿀까요? 참여자 모두에게 바로 적용됩니다.`)) return;
+    busy = true;
+    try {
+      await post('/admin/group', { id, action: 'plan', plan_id: newPlan });
+      toast('통독표를 바꿨습니다.');
+      newPlan = 0;
+      await load();
+    } catch (err) { toast(err.message); } finally { busy = false; }
   }
   async function copyLink() {
     try { await navigator.clipboard.writeText(link); toast('가입 링크를 복사했습니다.'); } catch { toast('링크를 길게 눌러 복사하세요.'); }
@@ -242,6 +260,19 @@
       <button class="btn ghost block">이름과 안내 저장</button>
     </form>
   </section>
+  {#if plans.length}
+    <section class="card pad">
+      <h2>통독표 바꾸기</h2>
+      <p class="muted small">지금은 ‘{data.group.plan_name}’입니다. 바꾸면 참여자 모두의 진도가 새 통독표로 다시 계산됩니다. 시작일, 읽는 요일, 가입 링크, 읽은 기록과 열매는 그대로이고, 이미 완주한 사람은 완주로 남습니다.</p>
+      <label class="inp">새 통독표
+        <select bind:value={newPlan}>
+          <option value={0}>고르세요</option>
+          {#each plans.filter((p) => p.id !== Number(data.group.plan_id)) as p (p.id)}<option value={p.id}>{p.name} ({p.days}일)</option>{/each}
+        </select>
+      </label>
+      <button class="btn ghost block" disabled={busy || !newPlan} onclick={changePlan}>통독표 바꾸기</button>
+    </section>
+  {/if}
   <section class="card pad">
     <form onsubmit={setGoal}>
       <label class="inp">주간 열매 목표 (캐릭터 버전 ‘함께’ 화면, 0이면 인원 × 8)<input type="number" name="goal" min="0" max="100000" inputmode="numeric" value={data.group.week_goal} /></label>

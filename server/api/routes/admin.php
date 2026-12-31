@@ -103,7 +103,8 @@ route('GET', '/admin/group', function () {
     $list = rows("SELECT e.*, u.name, u.group_name AS affiliation FROM br_enrollments e JOIN br_users u ON u.id=e.user_id
                   WHERE e.group_id=? AND e.status<>'removed' ORDER BY u.group_name, u.name", [$g['id']]);
     foreach ($list as $e) {
-        $s = member_summary($e, $plan, load_marks($e['user_id']));
+        // 방의 통독표를 바꾸기 전에 완주한 사람은 그때 읽은 통독표로 센다
+        $s = member_summary($e, (int)$e['plan_id'] === (int)$plan['id'] ? $plan : plan_row($e['plan_id']), load_marks($e['user_id']));
         $last = val('SELECT MAX(read_at) FROM br_marks WHERE user_id=?', [$e['user_id']]);
         $members[] = ['finished' => in_array($e['status'], ['done', 'archived'], true), 'user_id' => (int)$e['user_id'], 'name' => $e['name'], 'affiliation' => $e['affiliation'],
             'percent' => $s['percent'], 'done' => $s['done'], 'behind' => $s['behind'], 'streak' => user_streak($e['user_id']),
@@ -129,6 +130,7 @@ route('POST', '/admin/group', function () {
         db()->commit();
         return null;
     }
+    if (str_input('action', 10) === 'plan') return change_group_plan($id, int_input('plan_id'));
     $name = str_input('name', 60);
     if ($name === '') throw new ApiError('이름을 입력하세요.', 422);
     $desc = str_input('description', 255);
@@ -150,6 +152,26 @@ route('POST', '/admin/group', function () {
         [$name, $planId, $start, $mask, $pace, $desc, $open, uid(), now()]);
     return ['id' => last_id()];
 }, 'admin');
+
+/**
+ * 통독방의 통독표를 바꾼다. 시작일·요일·읽은 기록·열매는 그대로이고 진도만 새 통독표로 다시 계산된다.
+ * 이미 완주한(또는 보관한) 통독은 그때의 통독표 그대로 둔다.
+ */
+function change_group_plan($id, $planId)
+{
+    db()->beginTransaction();
+    $g = row('SELECT * FROM br_groups WHERE id=? FOR UPDATE', [$id]);
+    if (!$g) throw new ApiError('없는 공동 통독입니다.', 404);
+    if (!val('SELECT 1 FROM br_plans WHERE id=? AND is_public=1', [$planId])) throw new ApiError('통독표를 고르세요.', 422);
+    if ((int)$g['plan_id'] === $planId) throw new ApiError('지금 쓰고 있는 통독표입니다.', 422);
+    q('UPDATE br_groups SET plan_id=? WHERE id=?', [$planId, $id]);
+    $users = array_column(rows("SELECT DISTINCT user_id FROM br_enrollments WHERE group_id=? AND status IN ('active','paused')", [$id]), 'user_id');
+    q("UPDATE br_enrollments SET plan_id=? WHERE group_id=? AND status IN ('active','paused','removed')", [$planId, $id]);
+    q('DELETE FROM br_settings WHERE k=?', ["group_avg_$id"]);
+    foreach ($users as $u) sync_statuses($u); // 새 통독표를 이미 다 읽었으면 바로 완주
+    db()->commit();
+    return ['changed' => count($users)];
+}
 
 route('GET', '/admin/plans', function () {
     return ['plans' => rows("SELECT p.id, p.slug, p.name, p.description, p.days, p.kind, p.is_public, p.sort,
@@ -202,7 +224,7 @@ function add_to_group($userId, array $g)
     $old = row('SELECT * FROM br_enrollments WHERE user_id=? AND group_id=? ORDER BY id DESC LIMIT 1', [$userId, $g['id']]);
     remember_mask($userId);
     if ($old) {
-        if (in_array($old['status'], ['removed', 'archived'], true)) q("UPDATE br_enrollments SET status='active', finished_at=NULL WHERE id=?", [$old['id']]);
+        if (in_array($old['status'], ['removed', 'archived'], true)) q("UPDATE br_enrollments SET status='active', finished_at=NULL, plan_id=? WHERE id=?", [$g['plan_id'], $old['id']]);
     } else {
         if ((int)val("SELECT COUNT(*) FROM br_enrollments WHERE user_id=? AND status IN ('active','paused')", [$userId]) >= 10) return 'full';
         q('INSERT INTO br_enrollments (user_id, plan_id, group_id, start_date, weekdays, pace, status, created_at) VALUES (?,?,?,?,?,?,?,?)',

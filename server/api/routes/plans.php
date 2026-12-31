@@ -105,7 +105,7 @@ function enroll_me()
         remember_mask(uid());
         if ($old) {
             // 나갔다가 다시 참여하면 읽은 기록을 이어서
-            if (in_array($old['status'], ['removed', 'archived'], true)) q("UPDATE br_enrollments SET status='active', finished_at=NULL WHERE id=?", [$old['id']]);
+            if (in_array($old['status'], ['removed', 'archived'], true)) q("UPDATE br_enrollments SET status='active', finished_at=NULL, plan_id=? WHERE id=?", [$g['plan_id'], $old['id']]);
             sync_statuses(uid());
             return ['id' => (int)$old['id']];
         }
