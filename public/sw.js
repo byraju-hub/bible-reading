@@ -36,6 +36,23 @@ async function cacheFirst(req) {
   return res;
 }
 
+// 휴대폰 알림. 아이폰은 푸시를 받고 알림을 띄우지 않으면 등록을 끊으므로 항상 띄운다
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data.json(); } catch { /* 내용이 없으면 기본 문구 */ }
+  e.waitUntil(self.registration.showNotification(d.title || '성경통독', { body: d.body || '', tag: d.tag || 'br', icon: 'icon-192.png', lang: 'ko' }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window' });
+    const win = wins.find((w) => w.url.startsWith(self.registration.scope));
+    if (!win) return self.clients.openWindow(self.registration.scope);
+    win.postMessage('br-home');
+    return win.focus();
+  })());
+});
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;

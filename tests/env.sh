@@ -20,7 +20,8 @@ if [ "$1" = start ]; then
   cat > build/br/api/config.php <<'EOF'
 <?php
 return ['db' => ['host' => '127.0.0.1', 'port' => 3307, 'name' => 'br_test', 'user' => 'root', 'pass' => 'root'],
-    'setup_key' => 'local-test-key', 'timezone' => 'Asia/Seoul', 'debug' => true];
+    'setup_key' => 'local-test-key', 'timezone' => 'Asia/Seoul', 'debug' => true,
+    'push_test_endpoint' => 'http://127.0.0.1:8091/', 'openssl_cnf' => 'C:/xampp/php/extras/ssl/openssl.cnf'];
 EOF
   "$PHP" -d extension_dir=C:/xampp/php/ext -S 127.0.0.1:8090 -t build/br >"$WORK/php.log" 2>&1 &
   echo $! > "$WORK/php.pid"

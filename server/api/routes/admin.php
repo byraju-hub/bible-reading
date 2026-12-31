@@ -79,6 +79,7 @@ route('POST', '/admin/user', function () {
         q('DELETE FROM br_notes WHERE user_id=?', [$u['id']]);
         q('DELETE FROM br_enrollments WHERE user_id=?', [$u['id']]);
         q('DELETE FROM br_settings WHERE k=?', ['mask_log_' . $u['id']]);
+        push_forget($u['id']);
         q('DELETE FROM br_users WHERE id=?', [$u['id']]);
         db()->commit();
     } else {

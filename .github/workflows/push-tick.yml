@@ -1,0 +1,35 @@
+# 매일 읽기 알림: 10분마다 서버의 /push/tick 을 부른다. 공유 웹 호스팅에는 예약 실행(cron)이 없어서 여기서 한다.
+# 저장소 비밀 값(Settings → Secrets → Actions): PUSH_TICK_URL(끝에 / 포함한 사이트 주소), PUSH_TICK_KEY(README 참고)
+name: push-tick
+on:
+  schedule:
+    - cron: '3-59/10 * * * *'
+  workflow_dispatch:
+permissions:
+  actions: write
+concurrency:
+  group: push-tick
+jobs:
+  tick:
+    if: github.repository == 'byraju-hub/bible-reading'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 알림 보내기
+        env:
+          URL: ${{ secrets.PUSH_TICK_URL }}
+          KEY: ${{ secrets.PUSH_TICK_KEY }}
+        run: |
+          # 주소가 기록에 남지 않도록 결과 번호만 적는다
+          for i in 1 2 3; do
+            code=$(printf '{"key":"%s"}' "$KEY" | curl -s -o /dev/null -w '%{http_code}' --max-time 60 -H 'Content-Type: application/json' -H 'X-BR: 1' --data-binary @- "${URL}api/index.php?r=/push/tick" || true)
+            echo "응답 $code"
+            [ "$code" = 200 ] && exit 0
+            sleep 15
+          done
+          exit 1
+      - name: 예약 유지
+        # 60일 동안 저장소에 변화가 없으면 예약이 꺼지므로 스스로 다시 켠다
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/push-tick.yml/enable" --silent

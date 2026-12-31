@@ -3,6 +3,7 @@ import './app.css';
 import './game.css';
 import App from './App.svelte';
 import { unlockAudio } from './lib/game.js';
+import { app } from './lib/state.svelte.js';
 
 mount(App, { target: document.getElementById('app') });
 
@@ -37,4 +38,10 @@ if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) {
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
+  // 앱이 열려 있을 때 알림을 누르면 첫 화면을 새로 읽는다
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.data !== 'br-home') return;
+    location.hash = '#/';
+    app.fresh++;
+  });
 }

@@ -1,5 +1,8 @@
 <?php
 // 캐릭터 버전 화면: 통독 길, 연속 기록, 바구니, 선물, 함께, 시상 현황, 캐릭터 그림
+// 알림 파일은 여기서 부른다(선물이 알림을 보내고, index.php 를 바꾸지 않고 올릴 수 있다)
+require_once __DIR__ . '/../lib/push.php';
+require_once __DIR__ . '/push.php';
 
 function visible_name($u)
 {
@@ -214,6 +217,7 @@ route('POST', '/gift', function () {
     }
     q('INSERT INTO br_gifts (from_user, to_user, fruit, qty, message, created_at) VALUES (?,?,?,?,?,?)', [$me, $to, $fruit, $qty, $msg, now()]);
     db()->commit();
+    push_gift($me, $to, $qty);
     return basket($me);
 });
 

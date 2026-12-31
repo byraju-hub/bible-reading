@@ -4,6 +4,7 @@
   import { go } from '../lib/router.svelte.js';
   import VersionSeg from '../components/VersionSeg.svelte';
   import Buddy from '../components/Buddy.svelte';
+  import PushSettings from '../components/PushSettings.svelte';
 
   let profile = $state({ name: app.user.name, email: app.user.email, group_name: app.user.group_name });
   let pw = $state({ current: '', password: '', password2: '' });
@@ -56,6 +57,8 @@
     <p class="actions"><a href="#/plans">통독표</a><a href="#/progress">내 진도</a><a href="#/notes">묵상 메모</a></p>
   {/if}
 </section>
+
+<PushSettings />
 
 <section class="card pad">
   <h2>읽기 설정</h2>

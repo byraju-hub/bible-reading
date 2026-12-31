@@ -1,5 +1,6 @@
 import { get, post, setUnauthorized } from './api.js';
 import { resumeInvite } from './router.svelte.js';
+import { disablePush, restorePush } from './push.js';
 
 const ME_KEY = 'br-me';
 const PREF_DEFAULT = { font: 17, theme: 'system', mode: 'character', celebrate: true, sound: true, public: true };
@@ -133,6 +134,7 @@ export async function boot() {
     if (me.site.raju) resumeInvite();
     await setUser(me.user);
     app.ready = true;
+    if (me.user) restorePush(me.user.id);
   } catch (e) {
     app.error = e.message;
   }
@@ -173,6 +175,7 @@ async function forget() {
 setUnauthorized(() => { if (app.user) forget(); });
 
 export async function logout() {
+  await disablePush().catch(() => {}); // 로그아웃한 기기에 알림이 남지 않게
   await post('/auth/logout');
   await forget();
   // 통합 로그인을 쓰면 그쪽에서도 로그아웃해야 다시 들어올 때 바로 로그인되지 않는다
